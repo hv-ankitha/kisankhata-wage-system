@@ -5,11 +5,24 @@ KisanKhata is a Spring Boot and MySQL application for recording farm labor and c
 ## Run locally
 
 1. Start MySQL and create (or allow the application to create) the `kisankhata` database.
-2. Set `MYSQL_USER` and `MYSQL_PASSWORD` if your local MySQL credentials differ from the defaults.
+2. Set `MYSQL_USER` and `MYSQL_PASSWORD` in the same terminal before starting the application.
 3. Set a private `KISANKHATA_BOOTSTRAP_KEY` to initialize the first owner account.
 4. Run `.\mvnw.cmd spring-boot:run`.
 
-The application listens on port `8080`. `schema.sql` creates the initial worker and work-log tables.
+For PowerShell, configure these values as environment variables (replace the placeholders with your own local credentials):
+
+```powershell
+$env:MYSQL_USER = "root"
+$env:MYSQL_PASSWORD = "<your-MySQL-password>"
+$env:KISANKHATA_BOOTSTRAP_KEY = "<private-bootstrap-key>"
+.\mvnw.cmd spring-boot:run
+```
+
+The application listens on port `8080`. Flyway creates the schema on a fresh database and applies additive migrations to an existing database; existing records are retained. The legacy `schema.sql` is not executed automatically.
+
+## Background image attribution
+
+The sign-in page background is a cropped photo by Basile Morin, "[Two farmers driving a tractor towing a raft loaded with green rice sheaves in a paddy field of Vang Vieng Laos](https://commons.wikimedia.org/wiki/File:Two_farmers_driving_a_tractor_towing_a_raft_loaded_with_green_rice_sheaves_in_a_paddy_field_of_Vang_Vieng_Laos.jpg)," from Wikimedia Commons. It is licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 
 ## Java package structure
 
@@ -29,22 +42,31 @@ Java code is organized under `com.kisankhata` by responsibility:
 - `POST /api/auth/bootstrap` — initialize the first owner using the `X-Bootstrap-Key` header.
 - `POST /api/auth/login` — create a 12-hour bearer-token session.
 - `POST /api/auth/users` — owner-only creation of supervisor or worker accounts.
+- `GET /api/auth/users`, `PUT /api/auth/users/{id}`, `PATCH /api/auth/users/{id}/deactivate` — owner-only team account management.
 - `GET /api/auth/me` / `POST /api/auth/logout` — inspect or revoke the current session.
-- `POST /api/farms` / `GET /api/farms` — create and list farms.
-- `POST /api/fields` / `GET /api/fields` — create and list fields, optionally filter with `?farmId={id}`.
-- `POST /api/jobs` / `GET /api/jobs` — create and list farm jobs, optionally filter with `?farmId={id}`.
+- `POST /api/farms`, `PUT /api/farms/{id}`, `GET /api/farms` — owner-managed farms.
+- `POST /api/fields`, `PUT /api/fields/{id}`, `GET /api/fields` — owner-managed fields, optionally filter with `?farmId={id}`.
+- `POST /api/jobs`, `PUT /api/jobs/{id}`, `PATCH /api/jobs/{id}/deactivate`, `GET /api/jobs` — owner-managed jobs, pay agreements, and hazard allowances.
 - `POST /api/budgets` / `GET /api/budgets` — set and review farm budgets with labor costs and remaining balance.
-- `POST /api/workers` — register a worker with `fullName` and unique `phone`.
-- `GET /api/workers` — list registered workers.
-- `POST /api/work-logs` — record work and calculate wages.
-- `GET /api/work-logs` — list work logs; optionally filter with `?workerId={id}`.
-- `POST /api/advances` — record a worker advance.
+- `POST /api/workers`, `PUT /api/workers/{id}`, `PATCH /api/workers/{id}/deactivate`, `GET /api/workers` — register, update, and deactivate workers and their wage defaults.
+- `POST /api/work-logs`, `PUT /api/work-logs/{id}`, `DELETE /api/work-logs/{id}` — record, edit, or cancel unpaid work entries.
+- `POST /api/work-logs/contracts` — record one fixed-price contract task split evenly across selected workers.
+- `GET /api/work-logs` — list or filter work logs by worker, field, job, or date.
+- `POST /api/advances` — submit an advance request; owners approve or reject it with `PATCH /api/advances/{id}/decision`.
+- Worker advance requests are limited by the owner-configured outstanding limit on the worker profile.
 - `GET /api/advances` — list advances; optionally filter with `?workerId={id}`.
 - `GET /api/notifications?workerId={id}` — read in-app advance and payout notifications.
 - `PATCH /api/notifications/{notificationId}/read?workerId={id}` — mark a notification as read.
-- `POST /api/payouts` — settle unpaid work logs for a worker and date range.
+- `POST /api/pay-cycles` — create daily, weekly, or seasonal pay cycles.
+- `GET /api/pay-cycles` / `GET /api/pay-cycles/{id}/summary` — review cycles and unpaid work by worker.
+- `POST /api/payouts/cycles/{id}` — record a cash, UPI, or bank payout and generate a receipt code.
+- `PATCH /api/pay-cycles/{id}/close` — close a cycle once all its work entries are paid.
 - `GET /api/payouts` — list payout history; optionally filter with `?workerId={id}`.
 - `GET /api/reports/payroll?periodStart={date}&periodEnd={date}` — payroll totals by worker; optionally filter with `farmId`.
+- `GET /api/reports/worker-statement` — worker work, paid/pending wages, and outstanding advances for a date range.
+- `GET /api/reports/costs` — labor cost grouped by job, field, or crop.
+- `GET /api/reports/pending-payouts` / `GET /api/reports/outstanding-advances` — review unpaid wages and outstanding advances.
+- `GET /api/wage-rules`, `PUT /api/wage-rules` — review and owner-configure minimum rates for each wage method.
 - `GET /api/audit-logs` — latest 100 successful write actions (owner only).
 
 Payouts include only work logs not already associated with a payout. Outstanding advances are recovered oldest-first, up to the worker's net wages for the selected period; any remaining advance balance carries forward. A payout and its advance recovery are committed together.
@@ -68,10 +90,10 @@ Example work-log request:
 }
 ```
 
-`quantity` is the number of applicable units (days, hours, pieces, or contract units). Base pay is `quantity × ratePerUnit`; overtime and allowance are added, then deduction is subtracted. Monetary results are rounded to two decimal places. For a fixed contract amount, use a quantity of `1` and the agreed amount as `ratePerUnit`.
+`quantity` is the number of applicable units (days, hours, or pieces). Base pay is `quantity × ratePerUnit`; overtime and allowance are added, then deduction is subtracted. Monetary results are rounded to two decimal places. Record fixed-price contract tasks through `/api/work-logs/contracts`; the task total is divided among the selected workers, with any remaining cent assigned to the first worker.
 
-The current implementation covers farm, field, and job setup; user roles; worker registration; field/job-linked work logs; wage calculation; advances; payout settlement; farm budget tracking; payroll summaries; in-app worker notifications; and an audit trail of successful authenticated write requests.
+The application includes role-aware owner, supervisor, and worker workflows; wage agreements and configurable minimum rates; shared contract tasks; duplicate-entry checks; attendance editing before settlement; capped advance requests and approvals; pay-cycle closure and printable payment receipts; budget tracking and dashboard alerts; payroll, printable worker-statement, and cost reports; worker notifications; and an audit trail.
 
-After bootstrap, send `Authorization: Bearer <token>` with protected requests. Owners can manage farms, accounts, budgets, and payroll. Supervisors can manage fields, jobs, workers, work logs, advances, payouts, and reports. Worker accounts must be linked to a worker record and can read their own work logs, advances, payouts, and notifications.
+After bootstrap, send `Authorization: Bearer <token>` with protected requests. Owners manage farm records, accounts, budgets, advance decisions, wage rules, pay cycles, and payouts. Supervisors can record and review work, submit advances, and view reports. Worker accounts must be linked to a worker record and can read their own work logs, wage statement, advances, payouts, and notifications, and can submit advance requests.
 
-The web login screen is role-aware. The first-owner setup form appears only until an owner account exists; subsequent supervisors and workers are created by the owner from the team account section. Public signup is not enabled because the problem statement assigns worker and supervisor account administration to the owner.
+The web login screen is role-aware. The first-owner setup form appears only until an owner account exists; subsequent supervisors and workers are created by the owner from the team account section. Public signup and self-service password recovery are not enabled. Store the owner credentials securely; the application does not provide an owner password-reset flow.

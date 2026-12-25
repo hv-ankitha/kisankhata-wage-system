@@ -1,0 +1,420 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>KisanKhata</title>
+	<link rel="stylesheet" href="/styles.css">
+	<script src="/app.js" defer></script>
+</head>
+<body>
+	<header class="topbar">
+		<div>
+			<p class="eyebrow">Farm workforce and payroll</p>
+			<h1>KisanKhata</h1>
+		</div>
+	</header>
+
+	<main>
+		<div id="message" class="message" role="status" aria-live="polite"></div>
+		<section id="authentication" class="auth-shell">
+			<div class="auth-intro">
+				<p class="eyebrow">Farm operations workspace</p>
+				<h2>Keep every workday and payout accurate.</h2>
+				<ul>
+					<li>Record attendance and different wage methods</li>
+					<li>Track advances, deductions and pay cycles</li>
+					<li>Review budgets, reports and audit activity</li>
+				</ul>
+			</div>
+			<div class="auth-actions">
+				<form id="login-form" class="auth-card">
+					<div class="card-heading">
+						<div>
+							<p class="eyebrow dark">Welcome back</p>
+							<h2>Sign in</h2>
+						</div>
+					</div>
+					<label>Username<input name="username" required autocomplete="username" placeholder="Enter your username"></label>
+					<label>Password<input name="password" type="password" required autocomplete="current-password" placeholder="Enter your password"></label>
+					<button type="submit">Sign in</button>
+				</form>
+				<form id="bootstrap-form" class="auth-card setup-card" hidden>
+					<div class="card-heading">
+						<div>
+							<p class="eyebrow dark">Initial setup</p>
+							<h2>Create the first owner</h2>
+						</div>
+					</div>
+					<p class="muted">This one-time setup is available only until an owner account exists.</p>
+					<label>Bootstrap key<input name="bootstrapKey" type="password" required autocomplete="off"></label>
+					<label>Owner username<input name="username" required minlength="3" maxlength="60"></label>
+					<label>Password<input name="password" type="password" required minlength="12" maxlength="128" autocomplete="new-password"></label>
+					<button type="submit">Create owner account</button>
+				</form>
+			</div>
+		</section>
+
+		<section id="dashboard" hidden>
+			<div class="welcome card">
+				<div>
+					<p class="eyebrow">Signed in</p>
+					<h2 id="user-name"></h2>
+				</div>
+				<div class="toolbar">
+					<span id="user-role" class="badge"></span>
+					<button id="refresh-button" class="secondary" type="button">Refresh</button>
+					<button id="logout-button" class="secondary" type="button">Sign out</button>
+				</div>
+			</div>
+
+			<div id="management" class="dashboard-layout">
+				<aside class="sidebar">
+					<h2>Farm menu</h2>
+					<nav class="sidebar-nav" aria-label="Farm management">
+						<button class="sidebar-link active" type="button" data-panel-target="overview-panel" aria-current="page">Dashboard</button>
+						<button class="sidebar-link" type="button" data-panel-target="farm-panel" data-owner-only hidden>Farm setup</button>
+						<button class="sidebar-link" type="button" data-panel-target="fields-panel">Fields</button>
+						<button class="sidebar-link" type="button" data-panel-target="jobs-panel">Jobs</button>
+						<button class="sidebar-link" type="button" data-panel-target="workers-panel">Workers</button>
+						<button class="sidebar-link" type="button" data-panel-target="work-panel">Attendance and work</button>
+						<button class="sidebar-link" type="button" data-panel-target="advances-panel">Advances</button>
+						<button class="sidebar-link" type="button" data-panel-target="payouts-panel">Payouts</button>
+						<button class="sidebar-link" type="button" data-panel-target="budget-panel" data-owner-only hidden>Farm budget</button>
+						<button class="sidebar-link" type="button" data-panel-target="wage-rules-panel" data-owner-only hidden>Wage rules</button>
+						<button class="sidebar-link" type="button" data-panel-target="reports-panel">Payroll report</button>
+						<button class="sidebar-link" type="button" data-panel-target="account-section" data-owner-only hidden>Team accounts</button>
+						<button class="sidebar-link" type="button" data-panel-target="audit-section" data-owner-only hidden>Audit activity</button>
+					</nav>
+				</aside>
+				<div class="panel-stack">
+				<section id="overview-panel" class="card overview-panel" data-panel>
+					<div class="section-heading">
+						<div>
+							<p class="eyebrow dark">Farm overview</p>
+							<h2>Dashboard</h2>
+						</div>
+						<p class="muted">A quick look at your farm operations.</p>
+					</div>
+					<div class="stat-grid">
+						<article class="stat-card">
+							<span>Farms</span>
+							<strong id="stat-farms">0</strong>
+						</article>
+						<article class="stat-card">
+							<span>Fields</span>
+							<strong id="stat-fields">0</strong>
+						</article>
+						<article class="stat-card">
+							<span>Workers</span>
+							<strong id="stat-workers">0</strong>
+						</article>
+						<article class="stat-card">
+							<span>Today's attendance entries</span>
+							<strong id="stat-today-attendance">0</strong>
+						</article>
+						<article class="stat-card">
+							<span>Outstanding advances</span>
+							<strong id="stat-outstanding-advances">0.00</strong>
+						</article>
+						<article class="stat-card">
+							<span>Pending wages</span>
+							<strong id="stat-pending-wages">0.00</strong>
+						</article>
+						<article class="stat-card">
+							<span>Open pay cycles</span>
+							<strong id="stat-open-cycles">0</strong>
+						</article>
+						<article class="stat-card">
+							<span>Budget utilization</span>
+							<strong id="stat-budget-utilization">0%</strong>
+						</article>
+					</div>
+					<div class="overview-bottom">
+						<div>
+							<h3>Work log preview</h3>
+							<div id="dashboard-work-logs" class="table-wrap"></div>
+						</div>
+						<div id="system-alerts" class="system-alerts" aria-live="polite"></div>
+						<div>
+							<h3>Quick actions</h3>
+							<div class="quick-actions">
+								<button class="secondary" type="button" data-open-panel="work-panel">Record attendance</button>
+								<button class="secondary" type="button" data-open-panel="workers-panel">View workers</button>
+								<button class="secondary" type="button" data-open-panel="reports-panel">Run payroll report</button>
+							</div>
+						</div>
+					</div>
+				</section>
+
+				<section id="farm-panel" class="card" data-panel>
+					<h2>Farm setup</h2>
+					<form id="farm-form" class="compact-form" data-owner-action>
+						<label>Farm name<input name="name" required maxlength="120"></label>
+						<label>Location<input name="location" maxlength="200"></label>
+						<button type="submit">Add farm</button>
+					</form>
+					<ul id="farms-list" class="item-list"></ul>
+				</section>
+
+				<section id="fields-panel" class="card" data-panel hidden>
+					<h2>Fields</h2>
+					<form id="field-form" class="compact-form" data-owner-action>
+						<label>Farm<select id="field-farm-select" name="farmId" required></select></label>
+						<label>Field name<input name="name" required maxlength="120"></label>
+						<label>Area (acres)<input name="areaAcres" type="number" min="0.001" step="0.001" required></label>
+						<label>Crop<input name="cropName" maxlength="120"></label>
+						<button type="submit">Add field</button>
+					</form>
+					<ul id="fields-list" class="item-list"></ul>
+				</section>
+
+				<section id="jobs-panel" class="card" data-panel hidden>
+					<h2>Jobs</h2>
+					<form id="job-form" class="compact-form" data-owner-action>
+						<label>Farm<select id="job-farm-select" name="farmId" required></select></label>
+						<label>Job name<input name="name" required maxlength="120"></label>
+						<label>Description<input name="description" maxlength="500"></label>
+						<label>Pay type
+							<select name="payType" required>
+								<option value="DAILY">Daily</option>
+								<option value="HOURLY">Hourly</option>
+								<option value="PIECE_RATE">Piece rate</option>
+								<option value="CONTRACT">Contract</option>
+							</select>
+						</label>
+						<label>Rate per unit<input name="ratePerUnit" type="number" min="0" step="0.01" value="0" required></label>
+						<label class="check-label"><input name="hazardous" type="checkbox"> Hazardous work</label>
+						<label>Hazard allowance<input name="hazardAllowance" type="number" min="0" step="0.01" value="0" required></label>
+						<button type="submit">Add job</button>
+					</form>
+					<ul id="jobs-list" class="item-list"></ul>
+				</section>
+
+				<section id="workers-panel" class="card" data-panel hidden>
+					<h2>Workers</h2>
+					<form id="worker-form" class="compact-form" data-owner-action>
+						<label>Full name<input name="fullName" required maxlength="120"></label>
+						<label>Phone<input name="phone" required maxlength="30"></label>
+						<label>Village<input name="village" maxlength="120"></label>
+						<label>Joining date<input name="joiningDate" type="date"></label>
+						<label>Default pay type
+							<select name="defaultPayType" required>
+								<option value="DAILY">Daily</option>
+								<option value="HOURLY">Hourly</option>
+								<option value="PIECE_RATE">Piece rate</option>
+								<option value="CONTRACT">Contract</option>
+							</select>
+						</label>
+						<label>Default rate<input name="defaultRate" type="number" min="0" step="0.01" value="0" required></label>
+						<label>Maximum outstanding advances<input name="advanceLimit" type="number" min="0" step="0.01" placeholder="Leave blank for unset"></label>
+						<button type="submit">Register worker</button>
+					</form>
+					<ul id="workers-list" class="item-list"></ul>
+				</section>
+
+				<section id="account-section" class="card" data-panel hidden>
+					<h2>Team accounts</h2>
+					<p class="muted">The owner creates supervisor and worker login accounts.</p>
+					<form id="account-form" class="compact-form" data-owner-action>
+						<label>Username<input name="username" required minlength="3" maxlength="60"></label>
+						<label>Password<input name="password" type="password" required minlength="12" maxlength="128" autocomplete="new-password"></label>
+						<label>Role
+							<select name="role" required>
+								<option value="SUPERVISOR">Supervisor</option>
+								<option value="WORKER">Worker</option>
+							</select>
+						</label>
+						<label id="account-worker-label">Worker<select id="account-worker-select" name="workerId"></select></label>
+						<button type="submit">Create account</button>
+					</form>
+					<h3>Managed accounts</h3>
+					<ul id="accounts-list" class="item-list"></ul>
+				</section>
+
+				<section id="work-panel" class="card" data-panel hidden>
+					<h2>Record work</h2>
+					<form id="work-log-form" class="form-grid">
+						<label>Worker<select id="work-worker-select" name="workerId" required></select></label>
+						<label>Field (optional)<select id="work-field-select" name="fieldId"></select></label>
+						<label>Job (optional)<select id="work-job-select" name="jobId"></select></label>
+						<label>Work date<input name="workDate" type="date" required></label>
+						<label>Pay type
+							<select name="payType" required>
+								<option value="DAILY">Daily</option>
+								<option value="HOURLY">Hourly</option>
+								<option value="PIECE_RATE">Piece rate</option>
+							</select>
+						</label>
+						<label>Quantity<input name="quantity" type="number" min="0.001" step="0.001" required></label>
+						<label>Rate per unit<input name="ratePerUnit" type="number" min="0" step="0.01" required></label>
+						<label>Overtime hours<input name="overtimeHours" type="number" min="0" step="0.01" value="0" required></label>
+						<label>Overtime rate<input name="overtimeRate" type="number" min="0" step="0.01" value="0" required></label>
+						<label>Allowance<input name="allowance" type="number" min="0" step="0.01" value="0" required></label>
+						<label>Deduction<input name="deduction" type="number" min="0" step="0.01" value="0" required></label>
+						<label class="span-two">Notes<input name="notes" maxlength="500"></label>
+						<label class="span-two">Deduction reason<input name="deductionReason" maxlength="200"></label>
+						<button type="submit">Save work log</button>
+					</form>
+					<form id="contract-form" class="form-grid">
+						<h3 class="span-four">Shared contract task</h3>
+						<label>Workers<select id="contract-worker-select" name="workerIds" multiple size="4" required></select></label>
+						<label>Contract job<select id="contract-job-select" name="jobId" required></select></label>
+						<label>Field (optional)<select id="contract-field-select" name="fieldId"></select></label>
+						<label>Work date<input name="workDate" type="date" required></label>
+						<label>Total contract amount<input name="totalAmount" type="number" min="0.01" step="0.01" required></label>
+						<label class="span-two">Task remarks<input name="notes" maxlength="500"></label>
+						<button type="submit">Split and record contract</button>
+					</form>
+					<form id="work-log-filter-form" class="filter-form">
+						<h3>Filter attendance</h3>
+						<label>Date<input name="workDate" type="date"></label>
+						<label>Worker<select id="filter-worker-select" name="workerId"></select></label>
+						<label>Field<select id="filter-field-select" name="fieldId"></select></label>
+						<label>Job<select id="filter-job-select" name="jobId"></select></label>
+						<button class="secondary" type="reset">Clear filters</button>
+					</form>
+					<div id="work-logs-list" class="table-wrap"></div>
+				</section>
+
+				<section id="advances-panel" class="card" data-panel hidden>
+					<h2>Advance requests</h2>
+					<form id="advance-form" class="compact-form">
+						<label>Worker<select id="advance-worker-select" name="workerId" required></select></label>
+						<label>Request date<input name="grantedDate" type="date" required></label>
+						<label>Amount<input name="amount" type="number" min="0.01" step="0.01" required></label>
+						<label>Notes<input name="notes" maxlength="500"></label>
+						<button type="submit">Submit request</button>
+					</form>
+					<ul id="advances-list" class="item-list"></ul>
+				</section>
+
+				<section id="payouts-panel" class="card" data-panel hidden>
+					<h2>Pay cycles and payouts</h2>
+					<form id="pay-cycle-form" class="compact-form" data-owner-action>
+						<label>Cycle name<input name="name" required maxlength="120"></label>
+						<label>Cycle type
+							<select name="type" required>
+								<option value="DAILY">Daily</option>
+								<option value="WEEKLY">Weekly</option>
+								<option value="SEASONAL">Seasonal</option>
+							</select>
+						</label>
+						<label>Period start<input name="periodStart" type="date" required></label>
+						<label>Period end<input name="periodEnd" type="date" required></label>
+						<button type="submit">Create pay cycle</button>
+					</form>
+					<div id="pay-cycles-list" class="table-wrap"></div>
+					<h3>Payment history</h3>
+					<ul id="payouts-list" class="item-list"></ul>
+					<div id="receipt-result"></div>
+				</section>
+
+				<section id="budget-panel" class="card" data-panel hidden>
+					<h2>Farm budget</h2>
+					<form id="budget-form" class="compact-form" data-owner-action>
+						<label>Farm<select id="budget-farm-select" name="farmId" required></select></label>
+						<label>Period start<input name="periodStart" type="date" required></label>
+						<label>Period end<input name="periodEnd" type="date" required></label>
+						<label>Allocated amount<input name="allocatedAmount" type="number" min="0.01" step="0.01" required></label>
+						<button type="submit">Set budget</button>
+					</form>
+					<ul id="budgets-list" class="item-list"></ul>
+				</section>
+
+				<section id="wage-rules-panel" class="card" data-panel hidden>
+					<h2>Minimum wage rules</h2>
+					<p class="muted">Set the minimum rate per wage method. New work entries below these floors are rejected.</p>
+					<ul id="wage-rules-list" class="item-list"></ul>
+				</section>
+
+				<section id="reports-panel" class="card" data-panel hidden>
+					<h2>Payroll report</h2>
+					<form id="report-form" class="compact-form">
+						<label>Period start<input name="periodStart" type="date" required></label>
+						<label>Period end<input name="periodEnd" type="date" required></label>
+						<label>Farm (optional)<select id="report-farm-select" name="farmId"></select></label>
+						<button type="submit">Run report</button>
+					</form>
+					<div id="report-result" class="table-wrap"></div>
+					<form id="cost-report-form" class="compact-form">
+						<h3>Labor cost breakdown</h3>
+						<label>Group by
+							<select name="dimension">
+								<option value="JOB">Job</option>
+								<option value="FIELD">Field</option>
+								<option value="CROP">Crop</option>
+							</select>
+						</label>
+						<label>Period start<input name="periodStart" type="date" required></label>
+						<label>Period end<input name="periodEnd" type="date" required></label>
+						<button type="submit">Run cost report</button>
+					</form>
+					<div id="cost-report-result" class="table-wrap"></div>
+					<form id="statement-form" class="compact-form">
+						<h3>Worker statement</h3>
+						<label>Worker<select id="statement-worker-select" name="workerId" required></select></label>
+						<label>Period start<input name="periodStart" type="date" required></label>
+						<label>Period end<input name="periodEnd" type="date" required></label>
+						<button type="submit">View statement</button>
+					</form>
+					<div id="statement-result" class="table-wrap"></div>
+				</section>
+
+				<section id="audit-section" class="card" data-panel hidden>
+					<h2>Recent audit activity</h2>
+					<div id="audit-list" class="table-wrap"></div>
+				</section>
+				</div>
+			</div>
+
+			<section id="worker-view" class="dashboard-layout" hidden>
+				<aside class="sidebar">
+					<h2>My account</h2>
+					<nav class="sidebar-nav" aria-label="Worker account">
+						<button class="sidebar-link active" type="button" data-panel-target="my-work-panel" aria-current="page">My work logs</button>
+						<button class="sidebar-link" type="button" data-panel-target="my-statement-panel">My wage statement</button>
+						<button class="sidebar-link" type="button" data-panel-target="my-advances-panel">My advances</button>
+						<button class="sidebar-link" type="button" data-panel-target="my-payouts-panel">My payouts</button>
+						<button class="sidebar-link" type="button" data-panel-target="my-notifications-panel">Notifications</button>
+					</nav>
+				</aside>
+				<div class="panel-stack">
+				<section id="my-work-panel" class="card" data-panel>
+					<h2>My work logs</h2>
+					<div id="my-work-logs" class="table-wrap"></div>
+				</section>
+				<section id="my-advances-panel" class="card" data-panel hidden>
+					<h2>My advances</h2>
+					<form id="worker-advance-form" class="compact-form">
+						<label>Amount<input name="amount" type="number" min="0.01" step="0.01" required></label>
+						<label>Request date<input name="grantedDate" type="date" required></label>
+						<label>Reason<input name="notes" maxlength="500"></label>
+						<button type="submit">Request advance</button>
+					</form>
+					<ul id="my-advances" class="item-list"></ul>
+				</section>
+				<section id="my-statement-panel" class="card" data-panel hidden>
+					<h2>My wage statement</h2>
+					<form id="worker-statement-form" class="compact-form">
+						<label>Period start<input name="periodStart" type="date" required></label>
+						<label>Period end<input name="periodEnd" type="date" required></label>
+						<button type="submit">View statement</button>
+						<button id="print-statement-button" class="secondary" type="button" hidden>Print statement</button>
+					</form>
+					<div id="worker-statement-result" class="table-wrap"></div>
+				</section>
+				<section id="my-payouts-panel" class="card" data-panel hidden>
+					<h2>My payouts</h2>
+					<ul id="my-payouts" class="item-list"></ul>
+				</section>
+				<section id="my-notifications-panel" class="card" data-panel hidden>
+					<h2>My notifications</h2>
+					<ul id="my-notifications" class="item-list"></ul>
+				</section>
+				</div>
+			</section>
+		</section>
+	</main>
+</body>
+</html>
