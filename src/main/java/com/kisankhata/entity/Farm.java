@@ -40,4 +40,9 @@ public class Farm {
 	public String getLocation() {
 		return location;
 	}
+
+	public void update(String name, String location) {
+		this.name = name;
+		this.location = location;
+	}
 }

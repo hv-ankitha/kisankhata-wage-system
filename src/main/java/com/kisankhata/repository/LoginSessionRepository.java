@@ -13,4 +13,6 @@ public interface LoginSessionRepository extends JpaRepository<LoginSession, Long
 	Optional<LoginSession> findByTokenHashAndExpiresAtAfter(String tokenHash, LocalDateTime now);
 
 	void deleteByTokenHash(String tokenHash);
+
+	void deleteAllByUser_Id(Long userId);
 }

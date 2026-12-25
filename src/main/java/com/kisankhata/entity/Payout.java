@@ -2,6 +2,8 @@ package com.kisankhata.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -15,6 +17,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 @Entity
 @Table(name = "payouts")
@@ -52,6 +55,17 @@ public class Payout {
 	@Column(name = "net_paid", nullable = false, precision = 12, scale = 2)
 	private BigDecimal netPaid;
 
+	@ManyToOne(fetch = FetchType.LAZY)
+	@JoinColumn(name = "cycle_id")
+	private PayCycle cycle;
+
+	@Enumerated(EnumType.STRING)
+	@Column(name = "payment_mode", nullable = false, length = 20)
+	private PaymentMode paymentMode;
+
+	@Column(name = "receipt_code", nullable = false, unique = true, length = 40)
+	private String receiptCode;
+
 	@ManyToMany(fetch = FetchType.LAZY)
 	@JoinTable(
 			name = "payout_work_logs",
@@ -72,6 +86,22 @@ public class Payout {
 			BigDecimal netWages,
 			BigDecimal advanceRecovery,
 			List<WorkLog> workLogs) {
+		this(worker, periodStart, periodEnd, paidDate, grossPay, workLogDeductions,
+				netWages, advanceRecovery, workLogs, null, PaymentMode.CASH);
+	}
+
+	public Payout(
+			Worker worker,
+			LocalDate periodStart,
+			LocalDate periodEnd,
+			LocalDate paidDate,
+			BigDecimal grossPay,
+			BigDecimal workLogDeductions,
+			BigDecimal netWages,
+			BigDecimal advanceRecovery,
+			List<WorkLog> workLogs,
+			PayCycle cycle,
+			PaymentMode paymentMode) {
 		this.worker = worker;
 		this.periodStart = periodStart;
 		this.periodEnd = periodEnd;
@@ -82,6 +112,9 @@ public class Payout {
 		this.advanceRecovery = advanceRecovery;
 		this.netPaid = netWages.subtract(advanceRecovery);
 		this.workLogs = new ArrayList<>(workLogs);
+		this.cycle = cycle;
+		this.paymentMode = paymentMode;
+		this.receiptCode = "KK-" + UUID.randomUUID().toString().replace("-", "").substring(0, 24).toUpperCase();
 	}
 
 	public Long getId() {
@@ -126,5 +159,17 @@ public class Payout {
 
 	public List<WorkLog> getWorkLogs() {
 		return workLogs;
+	}
+
+	public PayCycle getCycle() {
+		return cycle;
+	}
+
+	public PaymentMode getPaymentMode() {
+		return paymentMode;
+	}
+
+	public String getReceiptCode() {
+		return receiptCode;
 	}
 }

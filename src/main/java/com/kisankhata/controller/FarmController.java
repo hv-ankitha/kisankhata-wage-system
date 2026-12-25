@@ -5,6 +5,8 @@ import com.kisankhata.service.FarmService;
 
 import java.util.List;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -31,5 +33,10 @@ public class FarmController {
 	@GetMapping
 	public List<FarmResponse> list() {
 		return farmService.list().stream().map(FarmResponse::from).toList();
+	}
+
+	@PutMapping("/{farmId}")
+	public FarmResponse update(@PathVariable Long farmId, @RequestBody FarmRequest request) {
+		return FarmResponse.from(farmService.update(farmId, request.name(), request.location()));
 	}
 }

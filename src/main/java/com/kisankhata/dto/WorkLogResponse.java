@@ -27,7 +27,9 @@ public record WorkLogResponse(
 		BigDecimal grossPay,
 		BigDecimal overtimePay,
 		BigDecimal netPay,
-		String notes) {
+		String notes,
+		String deductionReason,
+		String contractGroupId) {
 
 	public static WorkLogResponse from(WorkLog workLog) {
 		var field = workLog.getField();
@@ -52,6 +54,8 @@ public record WorkLogResponse(
 				workLog.getGrossPay(),
 				workLog.getOvertimePay(),
 				workLog.getNetPay(),
-				workLog.getNotes());
+				workLog.getNotes(),
+				workLog.getDeductionReason(),
+				workLog.getContractGroupId());
 	}
 }

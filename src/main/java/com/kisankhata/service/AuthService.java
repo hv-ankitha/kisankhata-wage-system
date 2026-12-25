@@ -19,6 +19,8 @@ import java.time.LocalDateTime;
 import java.util.Base64;
 import java.util.HexFormat;
 import java.util.Locale;
+import java.util.List;
+import java.util.Objects;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -118,6 +120,56 @@ public class AuthService {
 
 		UserAccount account = createAccount(username, password, role, worker);
 		return principal(account);
+	}
+
+	@Transactional(readOnly = true)
+	public List<UserAccount> listManagedUsers(AuthPrincipal actor) {
+		requireOwner(actor);
+		return userAccountRepository.findAll().stream()
+				.filter(account -> account.getRole() != UserRole.OWNER)
+				.toList();
+	}
+
+	@Transactional
+	public UserAccount updateUser(
+			AuthPrincipal actor,
+			Long userId,
+			String username,
+			String password) {
+		requireOwner(actor);
+		UserAccount account = userAccountRepository.findById(userId)
+				.orElseThrow(() -> new EntityNotFoundException("User account not found: " + userId));
+		if (account.getRole() == UserRole.OWNER) {
+			throw new IllegalArgumentException("The owner account cannot be changed from team management");
+		}
+		String normalizedUsername = normalizeUsername(username);
+		validatePassword(password);
+		if (userAccountRepository.existsByUsernameAndIdNot(normalizedUsername, userId)) {
+			throw new AuthException(409, "Username is already in use");
+		}
+		account.updateCredentials(normalizedUsername, passwordHasher.hash(password));
+		return account;
+	}
+
+	@Transactional
+	public UserAccount deactivateUser(AuthPrincipal actor, Long userId) {
+		requireOwner(actor);
+		UserAccount account = userAccountRepository.findById(userId)
+				.orElseThrow(() -> new EntityNotFoundException("User account not found: " + userId));
+		if (account.getRole() == UserRole.OWNER || Objects.equals(account.getId(), actor.userId())) {
+			throw new IllegalArgumentException("The owner account cannot be deactivated");
+		}
+		if (account.getWorker() != null) {
+			account.getWorker().deactivate();
+		}
+		account.deactivate();
+		return account;
+	}
+
+	private void requireOwner(AuthPrincipal actor) {
+		if (actor == null || actor.role() != UserRole.OWNER) {
+			throw new AuthException(403, "Only an owner can manage user accounts");
+		}
 	}
 
 	@Transactional(readOnly = true)

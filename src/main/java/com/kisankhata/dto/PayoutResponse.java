@@ -17,7 +17,10 @@ public record PayoutResponse(
 		BigDecimal netWages,
 		BigDecimal advanceRecovery,
 		BigDecimal netPaid,
-		List<Long> workLogIds) {
+		List<Long> workLogIds,
+		Long cycleId,
+		String paymentMode,
+		String receiptCode) {
 
 	public static PayoutResponse from(Payout payout) {
 		return new PayoutResponse(
@@ -31,6 +34,9 @@ public record PayoutResponse(
 				payout.getNetWages(),
 				payout.getAdvanceRecovery(),
 				payout.getNetPaid(),
-				payout.getWorkLogs().stream().map(workLog -> workLog.getId()).toList());
+				payout.getWorkLogs().stream().map(workLog -> workLog.getId()).toList(),
+				payout.getCycle() == null ? null : payout.getCycle().getId(),
+				payout.getPaymentMode().name(),
+				payout.getReceiptCode());
 	}
 }

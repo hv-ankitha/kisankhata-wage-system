@@ -1,5 +1,6 @@
 package com.kisankhata.service;
 import com.kisankhata.dto.AuthSession;
+import com.kisankhata.dto.AuthPrincipal;
 import com.kisankhata.entity.LoginSession;
 import com.kisankhata.entity.UserAccount;
 import com.kisankhata.entity.UserRole;
@@ -11,6 +12,7 @@ import com.kisankhata.repository.WorkerRepository;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -18,6 +20,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -80,5 +83,31 @@ class AuthServiceTest {
 	@Test
 	void loginRejectsMissingCredentialsAsUnauthorized() {
 		assertThrows(AuthException.class, () -> authService.login(null, null));
+	}
+
+	@Test
+	void ownerCanUpdateManagedAccountCredentials() {
+		UserAccount supervisor = new UserAccount(
+				"supervisor", "old-hash", UserRole.SUPERVISOR, null);
+		when(userAccountRepository.findById(2L)).thenReturn(Optional.of(supervisor));
+		when(userAccountRepository.existsByUsernameAndIdNot("fieldlead", 2L)).thenReturn(false);
+		when(passwordHasher.hash("NewSecurePassword!")).thenReturn("new-hash");
+
+		UserAccount updated = authService.updateUser(
+				new AuthPrincipal(1L, "owner", UserRole.OWNER, null),
+				2L, "FieldLead", "NewSecurePassword!");
+
+		assertEquals("fieldlead", updated.getUsername());
+		assertEquals("new-hash", updated.getPasswordHash());
+	}
+
+	@Test
+	void ownerCannotUpdateOwnerCredentialsThroughTeamManagement() {
+		UserAccount owner = new UserAccount("owner", "hash", UserRole.OWNER, null);
+		when(userAccountRepository.findById(1L)).thenReturn(Optional.of(owner));
+
+		assertThrows(IllegalArgumentException.class, () -> authService.updateUser(
+				new AuthPrincipal(1L, "owner", UserRole.OWNER, null),
+				1L, "owner", "NewSecurePassword!"));
 	}
 }

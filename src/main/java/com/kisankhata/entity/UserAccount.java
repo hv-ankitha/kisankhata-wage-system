@@ -75,4 +75,13 @@ public class UserAccount {
 	public boolean isActive() {
 		return active;
 	}
+
+	public void deactivate() {
+		this.active = false;
+	}
+
+	public void updateCredentials(String username, String passwordHash) {
+		this.username = username;
+		this.passwordHash = passwordHash;
+	}
 }

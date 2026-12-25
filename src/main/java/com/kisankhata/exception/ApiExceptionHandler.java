@@ -26,6 +26,11 @@ public class ApiExceptionHandler {
 		return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ApiError(exception.getMessage()));
 	}
 
+	@ExceptionHandler(IllegalStateException.class)
+	public ResponseEntity<ApiError> handleConflictState(IllegalStateException exception) {
+		return ResponseEntity.status(HttpStatus.CONFLICT).body(new ApiError(exception.getMessage()));
+	}
+
 	@ExceptionHandler(DataIntegrityViolationException.class)
 	public ResponseEntity<ApiError> handleConflict(DataIntegrityViolationException exception) {
 		return ResponseEntity.status(HttpStatus.CONFLICT)

@@ -46,6 +46,35 @@ public class FieldService {
 		return fieldRepository.save(new Field(farm, normalizedName, roundedArea, normalizedCrop));
 	}
 
+	@Transactional
+	public Field update(Long fieldId, Long farmId, String name, BigDecimal areaAcres, String cropName) {
+		if (fieldId == null || fieldId <= 0) {
+			throw new IllegalArgumentException("fieldId must be greater than zero");
+		}
+		requireFarmId(farmId);
+		Field field = fieldRepository.findById(fieldId)
+				.orElseThrow(() -> new EntityNotFoundException("Field not found: " + fieldId));
+		Farm farm = farmRepository.findById(farmId)
+				.orElseThrow(() -> new EntityNotFoundException("Farm not found: " + farmId));
+		String normalizedName = requireText(name, "name");
+		if (normalizedName.length() > 120) {
+			throw new IllegalArgumentException("name cannot exceed 120 characters");
+		}
+		if (areaAcres == null || areaAcres.signum() <= 0) {
+			throw new IllegalArgumentException("areaAcres must be greater than zero");
+		}
+		BigDecimal roundedArea = areaAcres.setScale(3, RoundingMode.HALF_UP);
+		if (roundedArea.signum() <= 0) {
+			throw new IllegalArgumentException("areaAcres must be at least 0.001");
+		}
+		String normalizedCrop = cropName == null || cropName.isBlank() ? null : cropName.trim();
+		if (normalizedCrop != null && normalizedCrop.length() > 120) {
+			throw new IllegalArgumentException("cropName cannot exceed 120 characters");
+		}
+		field.update(farm, normalizedName, roundedArea, normalizedCrop);
+		return field;
+	}
+
 	@Transactional(readOnly = true)
 	public List<Field> list(Long farmId) {
 		if (farmId == null) {

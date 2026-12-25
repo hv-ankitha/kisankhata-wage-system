@@ -61,7 +61,55 @@ public class RoleAuthorizationInterceptor implements HandlerInterceptor {
 		if (path.equals("/api/auth/me") || path.equals("/api/auth/logout")) {
 			return;
 		}
-		if (path.equals("/api/auth/users")) {
+		if (path.equals("/api/auth/users") || path.startsWith("/api/auth/users/")) {
+			requireRole(principal, UserRole.OWNER);
+			return;
+		}
+		if (path.startsWith("/api/pay-cycles")) {
+			if (HttpMethod.GET.matches(method)) {
+				requireManagementRole(principal);
+			} else {
+				requireRole(principal, UserRole.OWNER);
+			}
+			return;
+		}
+		if (path.equals("/api/wage-rules")) {
+			if (HttpMethod.GET.matches(method)) {
+				requireManagementRole(principal);
+			} else {
+				requireRole(principal, UserRole.OWNER);
+			}
+			return;
+		}
+		if (path.matches("/api/advances/\\d+/decision")) {
+			requireRole(principal, UserRole.OWNER);
+			return;
+		}
+		if (path.equals("/api/advances")) {
+			if (principal.role() == UserRole.WORKER) {
+				if (HttpMethod.GET.matches(method)) {
+					requireOwnWorker(request, principal);
+				} else if (!HttpMethod.POST.matches(method)) {
+					throw forbidden();
+				}
+			} else {
+				requireManagementRole(principal);
+			}
+			return;
+		}
+		if (path.equals("/api/payouts")) {
+			if (HttpMethod.GET.matches(method)) {
+				if (principal.role() == UserRole.WORKER) {
+					requireOwnWorker(request, principal);
+				} else {
+					requireManagementRole(principal);
+				}
+			} else {
+				requireRole(principal, UserRole.OWNER);
+			}
+			return;
+		}
+		if (path.startsWith("/api/payouts/cycles/")) {
 			requireRole(principal, UserRole.OWNER);
 			return;
 		}
@@ -69,25 +117,18 @@ public class RoleAuthorizationInterceptor implements HandlerInterceptor {
 			requireRole(principal, UserRole.OWNER);
 			return;
 		}
-		if (path.equals("/api/farms")) {
-			if (HttpMethod.POST.matches(method)) {
-				requireRole(principal, UserRole.OWNER);
-			} else {
+		if (path.equals("/api/farms") || path.startsWith("/api/farms/")
+				|| path.equals("/api/fields") || path.startsWith("/api/fields/")
+				|| path.equals("/api/jobs") || path.startsWith("/api/jobs/")
+				|| path.equals("/api/workers") || path.startsWith("/api/workers/")) {
+			if (HttpMethod.GET.matches(method)) {
 				requireManagementRole(principal);
+			} else {
+				requireRole(principal, UserRole.OWNER);
 			}
 			return;
 		}
-		if (path.equals("/api/fields") || path.equals("/api/jobs")) {
-			requireManagementRole(principal);
-			return;
-		}
-		if (path.equals("/api/workers")) {
-			requireManagementRole(principal);
-			return;
-		}
 		if (path.equals("/api/work-logs")
-				|| path.equals("/api/advances")
-				|| path.equals("/api/payouts")
 				|| path.equals("/api/notifications")
 				|| path.startsWith("/api/notifications/")) {
 			if (principal.role() == UserRole.WORKER) {
@@ -108,6 +149,17 @@ public class RoleAuthorizationInterceptor implements HandlerInterceptor {
 		if (path.equals("/api/budgets")) {
 			if (HttpMethod.POST.matches(method)) {
 				requireRole(principal, UserRole.OWNER);
+			} else {
+				requireManagementRole(principal);
+			}
+			return;
+		}
+		if (path.equals("/api/reports/worker-statement")) {
+			if (principal.role() == UserRole.WORKER) {
+				if (!HttpMethod.GET.matches(method)) {
+					throw forbidden();
+				}
+				requireOwnWorker(request, principal);
 			} else {
 				requireManagementRole(principal);
 			}

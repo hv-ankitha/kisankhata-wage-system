@@ -1,10 +1,14 @@
 package com.kisankhata.service;
 import com.kisankhata.entity.Advance;
 import com.kisankhata.entity.Payout;
+import com.kisankhata.entity.PayCycle;
+import com.kisankhata.entity.PayCycleStatus;
+import com.kisankhata.entity.PaymentMode;
 import com.kisankhata.entity.Worker;
 import com.kisankhata.entity.WorkLog;
 import com.kisankhata.repository.AdvanceRepository;
 import com.kisankhata.repository.PayoutRepository;
+import com.kisankhata.repository.PayCycleRepository;
 import com.kisankhata.repository.WorkerRepository;
 import com.kisankhata.repository.WorkLogRepository;
 
@@ -12,6 +16,7 @@ import jakarta.persistence.EntityNotFoundException;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -26,6 +31,25 @@ public class PayoutService {
 	private final PayoutRepository payoutRepository;
 	private final AdvanceRecoveryCalculator advanceRecoveryCalculator;
 	private final NotificationService notificationService;
+	private final PayCycleRepository payCycleRepository;
+
+	@Autowired
+	public PayoutService(
+			WorkerRepository workerRepository,
+			WorkLogRepository workLogRepository,
+			AdvanceRepository advanceRepository,
+			PayoutRepository payoutRepository,
+			AdvanceRecoveryCalculator advanceRecoveryCalculator,
+			NotificationService notificationService,
+			PayCycleRepository payCycleRepository) {
+		this.workerRepository = workerRepository;
+		this.workLogRepository = workLogRepository;
+		this.advanceRepository = advanceRepository;
+		this.payoutRepository = payoutRepository;
+		this.advanceRecoveryCalculator = advanceRecoveryCalculator;
+		this.notificationService = notificationService;
+		this.payCycleRepository = payCycleRepository;
+	}
 
 	public PayoutService(
 			WorkerRepository workerRepository,
@@ -34,12 +58,8 @@ public class PayoutService {
 			PayoutRepository payoutRepository,
 			AdvanceRecoveryCalculator advanceRecoveryCalculator,
 			NotificationService notificationService) {
-		this.workerRepository = workerRepository;
-		this.workLogRepository = workLogRepository;
-		this.advanceRepository = advanceRepository;
-		this.payoutRepository = payoutRepository;
-		this.advanceRecoveryCalculator = advanceRecoveryCalculator;
-		this.notificationService = notificationService;
+		this(workerRepository, workLogRepository, advanceRepository, payoutRepository,
+				advanceRecoveryCalculator, notificationService, null);
 	}
 
 	@Transactional
@@ -48,14 +68,46 @@ public class PayoutService {
 			LocalDate periodStart,
 			LocalDate periodEnd,
 			LocalDate paidDate) {
+		return settle(workerId, periodStart, periodEnd, paidDate, PaymentMode.CASH);
+	}
+
+	@Transactional
+	public Payout settle(
+			Long workerId,
+			LocalDate periodStart,
+			LocalDate periodEnd,
+			LocalDate paidDate,
+			PaymentMode paymentMode) {
+		return settleInternal(workerId, periodStart, periodEnd, paidDate, paymentMode, null);
+	}
+
+	@Transactional
+	public Payout settleForCycle(Long cycleId, Long workerId, PaymentMode paymentMode) {
+		if (payCycleRepository == null) {
+			throw new IllegalStateException("Pay cycle support is not configured");
+		}
+		PayCycle cycle = payCycleRepository.findById(cycleId)
+				.orElseThrow(() -> new EntityNotFoundException("Pay cycle not found: " + cycleId));
+		if (cycle.getStatus() != PayCycleStatus.OPEN) {
+			throw new IllegalStateException("Cannot settle payouts for a closed pay cycle");
+		}
+		return settleInternal(workerId, cycle.getPeriodStart(), cycle.getPeriodEnd(),
+				LocalDate.now(), paymentMode, cycle);
+	}
+
+	private Payout settleInternal(
+			Long workerId,
+			LocalDate periodStart,
+			LocalDate periodEnd,
+			LocalDate paidDate,
+			PaymentMode paymentMode,
+			PayCycle cycle) {
 		requireWorkerId(workerId);
 		validatePeriod(periodStart, periodEnd, paidDate);
+		PaymentMode actualPaymentMode = paymentMode == null ? PaymentMode.CASH : paymentMode;
 
 		Worker worker = workerRepository.findByIdForUpdate(workerId)
 				.orElseThrow(() -> new EntityNotFoundException("Worker not found: " + workerId));
-		if (!worker.isActive()) {
-			throw new IllegalArgumentException("Cannot settle wages for an inactive worker");
-		}
 
 		List<WorkLog> unpaidWorkLogs =
 				workLogRepository.findUnpaidForUpdate(workerId, periodStart, periodEnd);
@@ -82,7 +134,9 @@ public class PayoutService {
 				workLogDeductions,
 				netWages,
 				advanceRecovery,
-				unpaidWorkLogs);
+				unpaidWorkLogs,
+				cycle,
+				actualPaymentMode);
 		Payout savedPayout = payoutRepository.save(payout);
 		notificationService.notifyWorker(
 				workerId,

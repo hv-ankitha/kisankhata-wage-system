@@ -10,7 +10,9 @@ public record AdvanceResponse(
 		LocalDate grantedDate,
 		BigDecimal amount,
 		BigDecimal outstandingBalance,
-		String notes) {
+		String notes,
+		String status,
+		String decisionNote) {
 
 	public static AdvanceResponse from(Advance advance) {
 		return new AdvanceResponse(
@@ -19,6 +21,8 @@ public record AdvanceResponse(
 				advance.getGrantedDate(),
 				advance.getAmount(),
 				advance.getOutstandingBalance(),
-				advance.getNotes());
+				advance.getNotes(),
+				advance.getStatus().name(),
+				advance.getDecisionNote());
 	}
 }

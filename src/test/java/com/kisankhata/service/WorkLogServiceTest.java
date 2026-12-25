@@ -9,15 +9,19 @@ import com.kisankhata.repository.FieldRepository;
 import com.kisankhata.repository.JobRepository;
 import com.kisankhata.repository.WorkerRepository;
 import com.kisankhata.repository.WorkLogRepository;
+import com.kisankhata.repository.WageRateFloorRepository;
+import com.kisankhata.entity.WageRateFloor;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Optional;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -38,6 +42,9 @@ class WorkLogServiceTest {
 
 	@Mock
 	private JobRepository jobRepository;
+
+	@Mock
+	private WageRateFloorRepository wageRateFloorRepository;
 
 	private WorkLogService workLogService;
 	private Worker worker;
@@ -87,5 +94,50 @@ class WorkLogServiceTest {
 		assertSame(field, workLog.getField());
 		assertSame(job, workLog.getJob());
 		assertEquals(new BigDecimal("100.00"), workLog.getNetPay());
+	}
+
+	@Test
+	void splitsContractAmountAcrossSelectedWorkersAndKeepsTotalCents() {
+		Job contractJob = new Job(field.getFarm(), "Shared harvest", null, PayType.CONTRACT,
+				BigDecimal.ZERO, false, BigDecimal.ZERO);
+		when(workerRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(worker));
+		when(workerRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(new Worker("Bala", "9000000002")));
+		when(jobRepository.findById(7L)).thenReturn(Optional.of(contractJob));
+		when(workLogRepository.save(any(WorkLog.class)))
+				.thenAnswer(invocation -> invocation.getArgument(0));
+
+		List<WorkLog> entries = workLogService.recordContract(
+				List.of(1L, 2L), null, 7L, LocalDate.now(), new BigDecimal("10.01"), "Harvest task");
+
+		assertEquals(2, entries.size());
+		assertEquals(new BigDecimal("10.01"),
+				entries.stream().map(WorkLog::getNetPay).reduce(BigDecimal.ZERO, BigDecimal::add));
+		assertEquals(entries.get(0).getContractGroupId(), entries.get(1).getContractGroupId());
+	}
+
+	@Test
+	void rejectsDuplicateWorkerFieldJobDateEntries() {
+		when(workerRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(worker));
+		when(workLogRepository.existsDuplicateEntry(1L, null, null, LocalDate.now(), null)).thenReturn(true);
+
+		assertThrows(IllegalArgumentException.class, () -> workLogService.record(
+				1L, null, null, LocalDate.now(), PayType.DAILY, BigDecimal.ONE,
+				new BigDecimal("100.00"), BigDecimal.ZERO, BigDecimal.ZERO,
+				BigDecimal.ZERO, BigDecimal.ZERO, null));
+	}
+
+	@Test
+	void rejectsRatesBelowConfiguredMinimum() {
+		WorkLogService service = new WorkLogService(
+				workerRepository, workLogRepository, fieldRepository, jobRepository,
+				new WageCalculator(), null, null, wageRateFloorRepository);
+		when(workerRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(worker));
+		when(wageRateFloorRepository.findById(PayType.DAILY))
+				.thenReturn(Optional.of(new WageRateFloor(PayType.DAILY, new BigDecimal("100.00"))));
+
+		assertThrows(IllegalArgumentException.class, () -> service.record(
+				1L, null, null, LocalDate.now(), PayType.DAILY, BigDecimal.ONE,
+				new BigDecimal("99.99"), BigDecimal.ZERO, BigDecimal.ZERO,
+				BigDecimal.ZERO, BigDecimal.ZERO, null));
 	}
 }

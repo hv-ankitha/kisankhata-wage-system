@@ -11,6 +11,7 @@ import jakarta.persistence.LockModeType;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
@@ -26,6 +27,48 @@ public interface WorkLogRepository extends JpaRepository<WorkLog, Long> {
 	List<WorkLog> findAllByWorker_IdOrderByWorkDateDesc(Long workerId);
 
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@EntityGraph(attributePaths = {"worker", "field", "field.farm", "job"})
+	@Query("select workLog from WorkLog workLog where workLog.id = :workLogId")
+	Optional<WorkLog> findByIdForUpdate(@Param("workLogId") Long workLogId);
+
+	@EntityGraph(attributePaths = {"worker", "field", "field.farm", "job"})
+	@Query("""
+			select workLog from WorkLog workLog
+			left join workLog.field field
+			left join workLog.job job
+			where (:workerId is null or workLog.worker.id = :workerId)
+				and (:fieldId is null or field.id = :fieldId)
+				and (:jobId is null or job.id = :jobId)
+				and (:workDate is null or workLog.workDate = :workDate)
+				and (:periodStart is null or workLog.workDate >= :periodStart)
+				and (:periodEnd is null or workLog.workDate <= :periodEnd)
+			order by workLog.workDate desc, workLog.id desc
+			""")
+	List<WorkLog> search(
+			@Param("workerId") Long workerId,
+			@Param("fieldId") Long fieldId,
+			@Param("jobId") Long jobId,
+			@Param("workDate") LocalDate workDate,
+			@Param("periodStart") LocalDate periodStart,
+			@Param("periodEnd") LocalDate periodEnd);
+
+	@Query("""
+			select case when count(workLog.id) > 0 then true else false end
+			from WorkLog workLog
+			where workLog.worker.id = :workerId
+				and workLog.workDate = :workDate
+				and ((:fieldId is null and workLog.field is null) or workLog.field.id = :fieldId)
+				and ((:jobId is null and workLog.job is null) or workLog.job.id = :jobId)
+				and (:ignoreWorkLogId is null or workLog.id <> :ignoreWorkLogId)
+			""")
+	boolean existsDuplicateEntry(
+			@Param("workerId") Long workerId,
+			@Param("fieldId") Long fieldId,
+			@Param("jobId") Long jobId,
+			@Param("workDate") LocalDate workDate,
+			@Param("ignoreWorkLogId") Long ignoreWorkLogId);
+
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@Query("""
 			select workLog from WorkLog workLog
 			where workLog.worker.id = :workerId
@@ -39,6 +82,19 @@ public interface WorkLogRepository extends JpaRepository<WorkLog, Long> {
 			""")
 	List<WorkLog> findUnpaidForUpdate(
 			@Param("workerId") Long workerId,
+			@Param("periodStart") LocalDate periodStart,
+			@Param("periodEnd") LocalDate periodEnd);
+
+	@Query("""
+			select count(workLog.id) from WorkLog workLog
+			where workLog.workDate between :periodStart and :periodEnd
+				and not exists (
+					select payout.id from Payout payout
+					join payout.workLogs paidWorkLog
+					where paidWorkLog.id = workLog.id
+				)
+			""")
+	long countUnpaidInPeriod(
 			@Param("periodStart") LocalDate periodStart,
 			@Param("periodEnd") LocalDate periodEnd);
 

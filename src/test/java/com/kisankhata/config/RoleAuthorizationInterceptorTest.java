@@ -1,7 +1,6 @@
 package com.kisankhata.config;
 import com.kisankhata.dto.AuthPrincipal;
 import com.kisankhata.entity.UserRole;
-import com.kisankhata.entity.Worker;
 import com.kisankhata.exception.AuthException;
 import com.kisankhata.service.AuthService;
 
@@ -52,8 +51,44 @@ class RoleAuthorizationInterceptorTest {
 	}
 
 	@Test
+	void workerCanReadOwnStatementOnly() {
+		MockHttpServletRequest request = request("GET", "/api/reports/worker-statement", "worker-token");
+		request.setParameter("workerId", "7");
+		when(authService.authenticate("worker-token"))
+				.thenReturn(new AuthPrincipal(3L, "worker", UserRole.WORKER, 7L));
+
+		assertTrue(interceptor.preHandle(request, new MockHttpServletResponse(), new Object()));
+
+		request.setParameter("workerId", "8");
+		assertThrows(
+				AuthException.class,
+				() -> interceptor.preHandle(request, new MockHttpServletResponse(), new Object()));
+	}
+
+	@Test
+	void onlyOwnerCanManageNestedUserAccountRoutes() {
+		MockHttpServletRequest request = request(
+				"PATCH", "/api/auth/users/9/deactivate", "supervisor-token");
+		when(authService.authenticate("supervisor-token"))
+				.thenReturn(new AuthPrincipal(2L, "supervisor", UserRole.SUPERVISOR, null));
+
+		assertThrows(
+				AuthException.class,
+				() -> interceptor.preHandle(request, new MockHttpServletResponse(), new Object()));
+	}
+
+	@Test
 	void rejectsRequestsWithoutBearerToken() {
 		MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/workers");
+
+		assertThrows(
+				AuthException.class,
+				() -> interceptor.preHandle(request, new MockHttpServletResponse(), new Object()));
+	}
+
+	@Test
+	void requiresBearerTokenForRemovedPasswordResetRoute() {
+		MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/auth/password/reset");
 
 		assertThrows(
 				AuthException.class,

@@ -7,12 +7,19 @@ import com.kisankhata.dto.BootstrapRequest;
 import com.kisankhata.dto.BootstrapStatusResponse;
 import com.kisankhata.dto.CreateUserRequest;
 import com.kisankhata.dto.LoginRequest;
+import com.kisankhata.dto.ManagedAccountResponse;
+import com.kisankhata.dto.UpdateUserRequest;
+import com.kisankhata.entity.UserAccount;
 import com.kisankhata.service.AuthService;
 
 import jakarta.servlet.http.HttpServletRequest;
+import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -65,6 +72,29 @@ public class AuthController {
 				userRequest.role(),
 				userRequest.workerId());
 		return AuthUserResponse.from(createdUser);
+	}
+
+	@GetMapping("/users")
+	public List<ManagedAccountResponse> listUsers(HttpServletRequest request) {
+		AuthPrincipal actor = (AuthPrincipal) request.getAttribute(AuthWebConfiguration.PRINCIPAL_ATTRIBUTE);
+		return authService.listManagedUsers(actor).stream().map(ManagedAccountResponse::from).toList();
+	}
+
+	@PutMapping("/users/{userId}")
+	public ManagedAccountResponse updateUser(
+			HttpServletRequest request,
+			@PathVariable Long userId,
+			@RequestBody UpdateUserRequest userRequest) {
+		AuthPrincipal actor = (AuthPrincipal) request.getAttribute(AuthWebConfiguration.PRINCIPAL_ATTRIBUTE);
+		UserAccount account = authService.updateUser(
+				actor, userId, userRequest.username(), userRequest.password());
+		return ManagedAccountResponse.from(account);
+	}
+
+	@PatchMapping("/users/{userId}/deactivate")
+	public ManagedAccountResponse deactivateUser(HttpServletRequest request, @PathVariable Long userId) {
+		AuthPrincipal actor = (AuthPrincipal) request.getAttribute(AuthWebConfiguration.PRINCIPAL_ATTRIBUTE);
+		return ManagedAccountResponse.from(authService.deactivateUser(actor, userId));
 	}
 
 	@GetMapping("/me")

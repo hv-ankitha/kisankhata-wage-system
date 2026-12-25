@@ -1,5 +1,6 @@
 package com.kisankhata.dto;
 import com.kisankhata.entity.Job;
+import java.math.BigDecimal;
 
 
 public record JobResponse(
@@ -7,7 +8,11 @@ public record JobResponse(
 		Long farmId,
 		String name,
 		String description,
-		boolean active) {
+		boolean active,
+		String payType,
+		BigDecimal ratePerUnit,
+		boolean hazardous,
+		BigDecimal hazardAllowance) {
 
 	public static JobResponse from(Job job) {
 		return new JobResponse(
@@ -15,6 +20,10 @@ public record JobResponse(
 				job.getFarm().getId(),
 				job.getName(),
 				job.getDescription(),
-				job.isActive());
+				job.isActive(),
+				job.getPayType().name(),
+				job.getRatePerUnit(),
+				job.isHazardous(),
+				job.getHazardAllowance());
 	}
 }

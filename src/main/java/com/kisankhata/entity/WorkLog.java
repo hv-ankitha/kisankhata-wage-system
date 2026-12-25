@@ -78,6 +78,12 @@ public class WorkLog {
 	@Column(length = 500)
 	private String notes;
 
+	@Column(name = "deduction_reason", length = 200)
+	private String deductionReason;
+
+	@Column(name = "contract_group_id", length = 36)
+	private String contractGroupId;
+
 	protected WorkLog() {
 	}
 
@@ -94,7 +100,7 @@ public class WorkLog {
 			WageBreakdown wageBreakdown,
 			String notes) {
 		this(worker, null, null, workDate, payType, quantity, ratePerUnit,
-				overtimeHours, overtimeRate, allowance, deduction, wageBreakdown, notes);
+				overtimeHours, overtimeRate, allowance, deduction, wageBreakdown, notes, null);
 	}
 
 	public WorkLog(
@@ -111,6 +117,45 @@ public class WorkLog {
 			BigDecimal deduction,
 			WageBreakdown wageBreakdown,
 			String notes) {
+		this(worker, field, job, workDate, payType, quantity, ratePerUnit, overtimeHours,
+				overtimeRate, allowance, deduction, wageBreakdown, notes, null);
+	}
+
+	public WorkLog(
+			Worker worker,
+			Field field,
+			Job job,
+			LocalDate workDate,
+			PayType payType,
+			BigDecimal quantity,
+			BigDecimal ratePerUnit,
+			BigDecimal overtimeHours,
+			BigDecimal overtimeRate,
+			BigDecimal allowance,
+			BigDecimal deduction,
+			WageBreakdown wageBreakdown,
+			String notes,
+			String deductionReason) {
+		this(worker, field, job, workDate, payType, quantity, ratePerUnit, overtimeHours,
+				overtimeRate, allowance, deduction, wageBreakdown, notes, deductionReason, null);
+	}
+
+	public WorkLog(
+			Worker worker,
+			Field field,
+			Job job,
+			LocalDate workDate,
+			PayType payType,
+			BigDecimal quantity,
+			BigDecimal ratePerUnit,
+			BigDecimal overtimeHours,
+			BigDecimal overtimeRate,
+			BigDecimal allowance,
+			BigDecimal deduction,
+			WageBreakdown wageBreakdown,
+			String notes,
+			String deductionReason,
+			String contractGroupId) {
 		this.worker = worker;
 		this.field = field;
 		this.job = job;
@@ -126,6 +171,41 @@ public class WorkLog {
 		this.overtimePay = wageBreakdown.overtimePay();
 		this.netPay = wageBreakdown.netPay();
 		this.notes = notes;
+		this.deductionReason = deductionReason;
+		this.contractGroupId = contractGroupId;
+	}
+
+	public void update(
+			Worker worker,
+			Field field,
+			Job job,
+			LocalDate workDate,
+			PayType payType,
+			BigDecimal quantity,
+			BigDecimal ratePerUnit,
+			BigDecimal overtimeHours,
+			BigDecimal overtimeRate,
+			BigDecimal allowance,
+			BigDecimal deduction,
+			WageBreakdown wageBreakdown,
+			String notes,
+			String deductionReason) {
+		this.worker = worker;
+		this.field = field;
+		this.job = job;
+		this.workDate = workDate;
+		this.payType = payType;
+		this.quantity = quantity;
+		this.ratePerUnit = ratePerUnit;
+		this.overtimeHours = overtimeHours;
+		this.overtimeRate = overtimeRate;
+		this.allowance = allowance;
+		this.deduction = deduction;
+		this.grossPay = wageBreakdown.grossPay();
+		this.overtimePay = wageBreakdown.overtimePay();
+		this.netPay = wageBreakdown.netPay();
+		this.notes = notes;
+		this.deductionReason = deductionReason;
 	}
 
 	public Long getId() {
@@ -190,5 +270,13 @@ public class WorkLog {
 
 	public String getNotes() {
 		return notes;
+	}
+
+	public String getDeductionReason() {
+		return deductionReason;
+	}
+
+	public String getContractGroupId() {
+		return contractGroupId;
 	}
 }

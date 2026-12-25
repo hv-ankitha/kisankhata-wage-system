@@ -8,9 +8,11 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface PayoutRepository extends JpaRepository<Payout, Long> {
 
-	@EntityGraph(attributePaths = {"worker", "workLogs"})
+	@EntityGraph(attributePaths = {"worker", "workLogs", "cycle"})
 	List<Payout> findAllByWorker_IdOrderByPaidDateDesc(Long workerId);
 
-	@EntityGraph(attributePaths = {"worker", "workLogs"})
+	@EntityGraph(attributePaths = {"worker", "workLogs", "cycle"})
 	List<Payout> findAllByOrderByPaidDateDesc();
+
+	boolean existsByWorkLogs_Id(Long workLogId);
 }

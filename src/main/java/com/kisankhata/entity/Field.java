@@ -66,4 +66,11 @@ public class Field {
 	public String getCropName() {
 		return cropName;
 	}
+
+	public void update(Farm farm, String name, BigDecimal areaAcres, String cropName) {
+		this.farm = farm;
+		this.name = name;
+		this.areaAcres = areaAcres;
+		this.cropName = cropName;
+	}
 }

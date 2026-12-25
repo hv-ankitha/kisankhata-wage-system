@@ -16,5 +16,23 @@ public record WorkLogRequest(
 		BigDecimal overtimeRate,
 		BigDecimal allowance,
 		BigDecimal deduction,
-		String notes) {
+		String notes,
+		String deductionReason) {
+
+	public WorkLogRequest(
+			Long workerId,
+			Long fieldId,
+			Long jobId,
+			LocalDate workDate,
+			PayType payType,
+			BigDecimal quantity,
+			BigDecimal ratePerUnit,
+			BigDecimal overtimeHours,
+			BigDecimal overtimeRate,
+			BigDecimal allowance,
+			BigDecimal deduction,
+			String notes) {
+		this(workerId, fieldId, jobId, workDate, payType, quantity, ratePerUnit, overtimeHours,
+				overtimeRate, allowance, deduction, notes, null);
+	}
 }
