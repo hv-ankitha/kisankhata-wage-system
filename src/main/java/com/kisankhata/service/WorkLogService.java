@@ -354,8 +354,17 @@ public class WorkLogService {
 
 		BigDecimal actualOvertimeHours = overtimeHours == null ? BigDecimal.ZERO : overtimeHours;
 		BigDecimal actualOvertimeRate = overtimeRate == null ? BigDecimal.ZERO : overtimeRate;
-		WageBreakdown breakdown = wageCalculator.calculate(quantity, actualRate,
-				actualOvertimeHours, actualOvertimeRate, actualAllowance, actualDeduction);
+		WageBreakdown breakdown;
+		if (actualPayType == PayType.HOURLY) {
+			WageCalculator.HourlyCalculation hourlyCalculation = wageCalculator.calculateHourly(
+					quantity, actualRate, actualAllowance, actualDeduction);
+			actualOvertimeHours = hourlyCalculation.overtimeHours();
+			actualOvertimeRate = hourlyCalculation.overtimeRate();
+			breakdown = hourlyCalculation.breakdown();
+		} else {
+			breakdown = wageCalculator.calculate(quantity, actualRate,
+					actualOvertimeHours, actualOvertimeRate, actualAllowance, actualDeduction);
+		}
 		return new WorkLogDraft(worker, field, job, actualPayType, actualRate,
 				actualOvertimeHours, actualOvertimeRate, actualAllowance, actualDeduction,
 				breakdown, notes, deductionReason == null || deductionReason.isBlank() ? null : deductionReason.trim());

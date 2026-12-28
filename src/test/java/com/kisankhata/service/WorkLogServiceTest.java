@@ -97,9 +97,30 @@ class WorkLogServiceTest {
 	}
 
 	@Test
+	void calculatesAndStoresHourlyOvertimeFromTotalHours() {
+		Job hourlyJob = new Job(field.getFarm(), "Irrigation", null, PayType.HOURLY,
+				new BigDecimal("60"), false, BigDecimal.ZERO);
+		when(workerRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(worker));
+		when(jobRepository.findById(4L)).thenReturn(Optional.of(hourlyJob));
+		when(workLogRepository.save(any(WorkLog.class)))
+				.thenAnswer(invocation -> invocation.getArgument(0));
+
+		WorkLog workLog = workLogService.record(
+				1L, null, 4L, LocalDate.now(), PayType.DAILY,
+				new BigDecimal("10"), new BigDecimal("100"),
+				BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, null);
+
+		assertEquals(PayType.HOURLY, workLog.getPayType());
+		assertEquals(new BigDecimal("10"), workLog.getQuantity());
+		assertEquals(new BigDecimal("2"), workLog.getOvertimeHours());
+		assertEquals(new BigDecimal("90.00"), workLog.getOvertimeRate());
+		assertEquals(new BigDecimal("660.00"), workLog.getGrossPay());
+	}
+
+	@Test
 	void splitsContractAmountAcrossSelectedWorkersAndKeepsTotalCents() {
 		Job contractJob = new Job(field.getFarm(), "Shared harvest", null, PayType.CONTRACT,
-				BigDecimal.ZERO, false, BigDecimal.ZERO);
+				new BigDecimal("500.00"), false, BigDecimal.ZERO);
 		when(workerRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(worker));
 		when(workerRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(new Worker("Bala", "9000000002")));
 		when(jobRepository.findById(7L)).thenReturn(Optional.of(contractJob));
@@ -110,6 +131,8 @@ class WorkLogServiceTest {
 				List.of(1L, 2L), null, 7L, LocalDate.now(), new BigDecimal("10.01"), "Harvest task");
 
 		assertEquals(2, entries.size());
+		assertEquals(new BigDecimal("5.01"), entries.get(0).getGrossPay());
+		assertEquals(new BigDecimal("5.00"), entries.get(1).getGrossPay());
 		assertEquals(new BigDecimal("10.01"),
 				entries.stream().map(WorkLog::getNetPay).reduce(BigDecimal.ZERO, BigDecimal::add));
 		assertEquals(entries.get(0).getContractGroupId(), entries.get(1).getContractGroupId());

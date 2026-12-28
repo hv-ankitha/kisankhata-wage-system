@@ -149,9 +149,18 @@ public class RoleAuthorizationInterceptor implements HandlerInterceptor {
 		if (path.equals("/api/budgets")) {
 			if (HttpMethod.POST.matches(method)) {
 				requireRole(principal, UserRole.OWNER);
-			} else {
+			} else if (HttpMethod.GET.matches(method)) {
 				requireManagementRole(principal);
+			} else {
+				throw forbidden();
 			}
+			return;
+		}
+		if (path.matches("/api/budgets/\\d+")) {
+			if (!HttpMethod.PUT.matches(method)) {
+				throw forbidden();
+			}
+			requireRole(principal, UserRole.OWNER);
 			return;
 		}
 		if (path.equals("/api/reports/worker-statement")) {

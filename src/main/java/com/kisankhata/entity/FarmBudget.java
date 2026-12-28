@@ -67,4 +67,8 @@ public class FarmBudget {
 	public BigDecimal getAllocatedAmount() {
 		return allocatedAmount;
 	}
+
+	public void updateAllocatedAmount(BigDecimal allocatedAmount) {
+		this.allocatedAmount = allocatedAmount;
+	}
 }

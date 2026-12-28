@@ -5,6 +5,7 @@ import com.kisankhata.dto.CostReportResponse;
 import com.kisankhata.dto.WorkerStatementResponse;
 import com.kisankhata.dto.PendingPayoutReportResponse;
 import com.kisankhata.dto.OutstandingAdvanceReportResponse;
+import com.kisankhata.dto.ProductivityReportResponse;
 
 import java.time.LocalDate;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -39,6 +40,14 @@ public class PayrollReportController {
 			@RequestParam LocalDate periodStart,
 			@RequestParam LocalDate periodEnd) {
 		return payrollReportService.costs(dimension, periodStart, periodEnd);
+	}
+
+	@GetMapping("/productivity")
+	public ProductivityReportResponse productivity(
+			@RequestParam String dimension,
+			@RequestParam LocalDate periodStart,
+			@RequestParam LocalDate periodEnd) {
+		return payrollReportService.productivity(dimension, periodStart, periodEnd);
 	}
 
 	@GetMapping("/worker-statement")

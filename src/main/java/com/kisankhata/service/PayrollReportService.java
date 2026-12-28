@@ -6,6 +6,8 @@ import com.kisankhata.dto.CostReportRow;
 import com.kisankhata.dto.OutstandingAdvanceReportResponse;
 import com.kisankhata.dto.PayCycleWorkerSummary;
 import com.kisankhata.dto.PendingPayoutReportResponse;
+import com.kisankhata.dto.ProductivityReportResponse;
+import com.kisankhata.dto.ProductivityReportRow;
 import com.kisankhata.dto.WorkLogResponse;
 import com.kisankhata.dto.WorkerPayrollSummary;
 import com.kisankhata.dto.WorkerPayrollTotals;
@@ -27,6 +29,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -114,6 +117,50 @@ public class PayrollReportService {
 				.sorted(Comparator.comparing(CostReportRow::name))
 				.toList();
 		return new CostReportResponse(grouping, periodStart, periodEnd, rows);
+	}
+
+	@Transactional(readOnly = true)
+	public ProductivityReportResponse productivity(
+			String dimension,
+			LocalDate periodStart,
+			LocalDate periodEnd) {
+		validatePeriod(periodStart, periodEnd);
+		String grouping = dimension == null ? "" : dimension.trim().toUpperCase(Locale.ROOT);
+		if (!List.of("WORKER", "JOB", "FIELD", "CROP").contains(grouping)) {
+			throw new IllegalArgumentException("dimension must be WORKER, JOB, FIELD, or CROP");
+		}
+		Map<String, ProductivityAccumulator> totals = new HashMap<>();
+		for (WorkLog log : workLogRepository.search(null, null, null, null, periodStart, periodEnd)) {
+			String key;
+			String name;
+			switch (grouping) {
+				case "WORKER" -> {
+					key = log.getWorker().getId() == null
+							? log.getWorker().getFullName()
+							: log.getWorker().getId().toString();
+					name = log.getWorker().getFullName();
+				}
+				case "JOB" -> {
+					key = log.getJob() == null ? "unassigned" : log.getJob().getId().toString();
+					name = log.getJob() == null ? "Unassigned job" : log.getJob().getName();
+				}
+				case "FIELD" -> {
+					key = log.getField() == null ? "unassigned" : log.getField().getId().toString();
+					name = log.getField() == null ? "Unassigned field" : log.getField().getName();
+				}
+				default -> {
+					String crop = log.getField() == null ? null : log.getField().getCropName();
+					key = crop == null || crop.isBlank() ? "unassigned" : crop.trim().toLowerCase(Locale.ROOT);
+					name = crop == null || crop.isBlank() ? "Unassigned crop" : crop.trim();
+				}
+			}
+			totals.computeIfAbsent(key, ignored -> new ProductivityAccumulator(name)).add(log);
+		}
+		List<ProductivityReportRow> rows = totals.values().stream()
+				.map(ProductivityAccumulator::toRow)
+				.sorted(Comparator.comparing(ProductivityReportRow::name))
+				.toList();
+		return new ProductivityReportResponse(grouping, periodStart, periodEnd, rows);
 	}
 
 	@Transactional(readOnly = true)
@@ -223,6 +270,52 @@ public class PayrollReportService {
 
 		private CostReportRow toRow() {
 			return new CostReportRow(key, name, count, gross, deductions, net);
+		}
+	}
+
+	private static final class ProductivityAccumulator {
+		private final String name;
+		private final Set<String> workerKeys = new java.util.HashSet<>();
+		private final Set<String> contractGroupIds = new java.util.HashSet<>();
+		private long workLogCount;
+		private long ungroupedContractTasks;
+		private BigDecimal dailyWorkDays = BigDecimal.ZERO.setScale(3);
+		private BigDecimal hourlyHours = BigDecimal.ZERO.setScale(3);
+		private BigDecimal pieceRateUnits = BigDecimal.ZERO.setScale(3);
+
+		private ProductivityAccumulator(String name) {
+			this.name = name;
+		}
+
+		private void add(WorkLog log) {
+			workLogCount++;
+			var worker = log.getWorker();
+			workerKeys.add(worker.getId() == null
+					? worker.getFullName()
+					: worker.getId().toString());
+			switch (log.getPayType()) {
+				case DAILY -> dailyWorkDays = dailyWorkDays.add(log.getQuantity());
+				case HOURLY -> hourlyHours = hourlyHours.add(log.getQuantity());
+				case PIECE_RATE -> pieceRateUnits = pieceRateUnits.add(log.getQuantity());
+				case CONTRACT -> {
+					if (log.getContractGroupId() == null) {
+						ungroupedContractTasks++;
+					} else {
+						contractGroupIds.add(log.getContractGroupId());
+					}
+				}
+			}
+		}
+
+		private ProductivityReportRow toRow() {
+			return new ProductivityReportRow(
+					name,
+					workLogCount,
+					workerKeys.size(),
+					dailyWorkDays,
+					hourlyHours,
+					pieceRateUnits,
+					contractGroupIds.size() + ungroupedContractTasks);
 		}
 	}
 

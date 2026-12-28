@@ -135,8 +135,11 @@ public class WorkerService {
 			LocalDate joiningDate,
 			PayType payType,
 			BigDecimal rate) {
-		if (fullName.length() > 120 || phone.length() > 30) {
-			throw new IllegalArgumentException("fullName or phone exceeds its maximum length");
+		if (fullName.length() > 120) {
+			throw new IllegalArgumentException("fullName exceeds its maximum length");
+		}
+		if (!phone.matches("[0-9]{10}")) {
+			throw new IllegalArgumentException("phone must contain exactly 10 digits");
 		}
 		if (village != null && village.trim().length() > 120) {
 			throw new IllegalArgumentException("village cannot exceed 120 characters");

@@ -78,6 +78,23 @@ class RoleAuthorizationInterceptorTest {
 	}
 
 	@Test
+	void onlyOwnerCanUpdateBudgets() {
+		MockHttpServletRequest supervisorRequest = request("PUT", "/api/budgets/9", "supervisor-token");
+		when(authService.authenticate("supervisor-token"))
+				.thenReturn(new AuthPrincipal(2L, "supervisor", UserRole.SUPERVISOR, null));
+
+		assertThrows(
+				AuthException.class,
+				() -> interceptor.preHandle(supervisorRequest, new MockHttpServletResponse(), new Object()));
+
+		MockHttpServletRequest ownerRequest = request("PUT", "/api/budgets/9", "owner-token");
+		when(authService.authenticate("owner-token"))
+				.thenReturn(new AuthPrincipal(1L, "owner", UserRole.OWNER, null));
+
+		assertTrue(interceptor.preHandle(ownerRequest, new MockHttpServletResponse(), new Object()));
+	}
+
+	@Test
 	void rejectsRequestsWithoutBearerToken() {
 		MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/workers");
 

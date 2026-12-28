@@ -40,6 +40,33 @@ class WageCalculatorTest {
 	}
 
 	@Test
+	void calculatesHourlyOvertimeAfterEightHoursAtOneAndAHalfRate() {
+		var calculation = wageCalculator.calculateHourly(
+				new BigDecimal("10"),
+				new BigDecimal("60"),
+				BigDecimal.ZERO,
+				BigDecimal.ZERO);
+
+		assertEquals(new BigDecimal("2"), calculation.overtimeHours());
+		assertEquals(new BigDecimal("90.00"), calculation.overtimeRate());
+		assertEquals(new BigDecimal("480.00"), calculation.breakdown().basePay());
+		assertEquals(new BigDecimal("180.00"), calculation.breakdown().overtimePay());
+		assertEquals(new BigDecimal("660.00"), calculation.breakdown().grossPay());
+	}
+
+	@Test
+	void doesNotApplyHourlyOvertimeAtTheEightHourThreshold() {
+		var calculation = wageCalculator.calculateHourly(
+				new BigDecimal("8"),
+				new BigDecimal("60"),
+				BigDecimal.ZERO,
+				BigDecimal.ZERO);
+
+		assertEquals(BigDecimal.ZERO, calculation.overtimeHours());
+		assertEquals(new BigDecimal("480.00"), calculation.breakdown().grossPay());
+	}
+
+	@Test
 	void rejectsDeductionGreaterThanGrossPay() {
 		assertThrows(IllegalArgumentException.class, () -> wageCalculator.calculate(
 				BigDecimal.ONE,

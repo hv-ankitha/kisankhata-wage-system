@@ -135,15 +135,20 @@
 							<h3>Work log preview</h3>
 							<div id="dashboard-work-logs" class="table-wrap"></div>
 						</div>
-						<div id="system-alerts" class="system-alerts" aria-live="polite"></div>
-						<div>
-							<h3>Quick actions</h3>
-							<div class="quick-actions">
-								<button class="secondary" type="button" data-open-panel="work-panel">Record attendance</button>
-								<button class="secondary" type="button" data-open-panel="workers-panel">View workers</button>
-								<button class="secondary" type="button" data-open-panel="reports-panel">Run payroll report</button>
-							</div>
-						</div>
+						<aside class="overview-tools" aria-label="Dashboard actions and alerts">
+							<section class="overview-tool-card">
+								<h3>Needs attention</h3>
+								<p id="system-alerts" class="system-alerts" aria-live="polite"></p>
+							</section>
+							<section class="overview-tool-card">
+								<h3>Quick actions</h3>
+								<div class="quick-actions">
+									<button class="secondary" type="button" data-open-panel="work-panel">Record attendance</button>
+									<button class="secondary" type="button" data-open-panel="workers-panel">View workers</button>
+									<button class="secondary" type="button" data-open-panel="reports-panel">Run payroll report</button>
+								</div>
+							</section>
+						</aside>
 					</div>
 				</section>
 
@@ -195,7 +200,7 @@
 					<h2>Workers</h2>
 					<form id="worker-form" class="compact-form" data-owner-action>
 						<label>Full name<input name="fullName" required maxlength="120"></label>
-						<label>Phone<input name="phone" required maxlength="30"></label>
+						<label>Phone<input name="phone" type="tel" inputmode="numeric" required minlength="10" maxlength="10" pattern="[0-9]{10}" title="Enter exactly 10 digits"></label>
 						<label>Village<input name="village" maxlength="120"></label>
 						<label>Joining date<input name="joiningDate" type="date"></label>
 						<label>Default pay type
@@ -247,9 +252,10 @@
 							</select>
 						</label>
 						<label>Quantity<input name="quantity" type="number" min="0.001" step="0.001" required></label>
-						<label>Rate per unit<input name="ratePerUnit" type="number" min="0" step="0.01" required></label>
-						<label>Overtime hours<input name="overtimeHours" type="number" min="0" step="0.01" value="0" required></label>
-						<label>Overtime rate<input name="overtimeRate" type="number" min="0" step="0.01" value="0" required></label>
+						<label><span id="work-rate-caption">Rate per unit</span><input name="ratePerUnit" type="number" min="0" step="0.01" required></label>
+						<label data-manual-overtime>Overtime hours<input name="overtimeHours" type="number" min="0" step="0.01" value="0" required></label>
+						<label data-manual-overtime>Overtime rate<input name="overtimeRate" type="number" min="0" step="0.01" value="0" required></label>
+						<p id="hourly-overtime-guidance" class="muted span-two" hidden>Hourly quantity is total hours worked. The first 8 hours use the regular rate; additional hours are paid at 1.5× automatically.</p>
 						<label>Allowance<input name="allowance" type="number" min="0" step="0.01" value="0" required></label>
 						<label>Deduction<input name="deduction" type="number" min="0" step="0.01" value="0" required></label>
 						<label class="span-two">Notes<input name="notes" maxlength="500"></label>
@@ -258,6 +264,7 @@
 					</form>
 					<form id="contract-form" class="form-grid">
 						<h3 class="span-four">Shared contract task</h3>
+						<p class="muted span-four">The contract job and field must belong to the same farm. Choosing either one filters the other.</p>
 						<label>Workers<select id="contract-worker-select" name="workerIds" multiple size="4" required></select></label>
 						<label>Contract job<select id="contract-job-select" name="jobId" required></select></label>
 						<label>Field (optional)<select id="contract-field-select" name="fieldId"></select></label>
@@ -284,6 +291,7 @@
 						<label>Request date<input name="grantedDate" type="date" required></label>
 						<label>Amount<input name="amount" type="number" min="0.01" step="0.01" required></label>
 						<label>Notes<input name="notes" maxlength="500"></label>
+						<p class="muted span-two">An owner must set the worker's advance limit first. Requests stay pending until approved.</p>
 						<button type="submit">Submit request</button>
 					</form>
 					<ul id="advances-list" class="item-list"></ul>
@@ -351,6 +359,22 @@
 						<button type="submit">Run cost report</button>
 					</form>
 					<div id="cost-report-result" class="table-wrap"></div>
+					<form id="productivity-report-form" class="compact-form">
+						<h3>Productivity report</h3>
+						<label>Group by
+							<select name="dimension">
+								<option value="JOB">Job</option>
+								<option value="FIELD">Field</option>
+								<option value="CROP">Crop</option>
+								<option value="WORKER">Worker</option>
+							</select>
+						</label>
+						<label>Period start<input name="periodStart" type="date" required></label>
+						<label>Period end<input name="periodEnd" type="date" required></label>
+						<button type="submit">Run productivity report</button>
+					</form>
+					<p class="muted">Daily days, hourly hours, and piece-rate output are totaled separately so different units are not combined.</p>
+					<div id="productivity-report-result" class="table-wrap"></div>
 					<form id="statement-form" class="compact-form">
 						<h3>Worker statement</h3>
 						<label>Worker<select id="statement-worker-select" name="workerId" required></select></label>
@@ -390,6 +414,7 @@
 						<label>Amount<input name="amount" type="number" min="0.01" step="0.01" required></label>
 						<label>Request date<input name="grantedDate" type="date" required></label>
 						<label>Reason<input name="notes" maxlength="500"></label>
+						<p class="muted span-two">An owner must set your advance limit first. Your request stays pending until approved.</p>
 						<button type="submit">Request advance</button>
 					</form>
 					<ul id="my-advances" class="item-list"></ul>

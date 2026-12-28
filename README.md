@@ -48,6 +48,7 @@ Java code is organized under `com.kisankhata` by responsibility:
 - `POST /api/fields`, `PUT /api/fields/{id}`, `GET /api/fields` — owner-managed fields, optionally filter with `?farmId={id}`.
 - `POST /api/jobs`, `PUT /api/jobs/{id}`, `PATCH /api/jobs/{id}/deactivate`, `GET /api/jobs` — owner-managed jobs, pay agreements, and hazard allowances.
 - `POST /api/budgets` / `GET /api/budgets` — set and review farm budgets with labor costs and remaining balance.
+- `PUT /api/budgets/{id}` — owner-only update of an existing budget allocation.
 - `POST /api/workers`, `PUT /api/workers/{id}`, `PATCH /api/workers/{id}/deactivate`, `GET /api/workers` — register, update, and deactivate workers and their wage defaults.
 - `POST /api/work-logs`, `PUT /api/work-logs/{id}`, `DELETE /api/work-logs/{id}` — record, edit, or cancel unpaid work entries.
 - `POST /api/work-logs/contracts` — record one fixed-price contract task split evenly across selected workers.
@@ -65,6 +66,7 @@ Java code is organized under `com.kisankhata` by responsibility:
 - `GET /api/reports/payroll?periodStart={date}&periodEnd={date}` — payroll totals by worker; optionally filter with `farmId`.
 - `GET /api/reports/worker-statement` — worker work, paid/pending wages, and outstanding advances for a date range.
 - `GET /api/reports/costs` — labor cost grouped by job, field, or crop.
+- `GET /api/reports/productivity?dimension={WORKER|JOB|FIELD|CROP}&periodStart={date}&periodEnd={date}` — work-log and worker counts with daily days, hourly hours, piece-rate units, and contract-task totals kept separate.
 - `GET /api/reports/pending-payouts` / `GET /api/reports/outstanding-advances` — review unpaid wages and outstanding advances.
 - `GET /api/wage-rules`, `PUT /api/wage-rules` — review and owner-configure minimum rates for each wage method.
 - `GET /api/audit-logs` — latest 100 successful write actions (owner only).
@@ -80,19 +82,19 @@ Example work-log request:
   "jobId": 2,
   "workDate": "2026-05-17",
   "payType": "HOURLY",
-  "quantity": 8,
+  "quantity": 10,
   "ratePerUnit": 100,
-  "overtimeHours": 2,
-  "overtimeRate": 150,
   "allowance": 50,
   "deduction": 100,
   "notes": "Field preparation"
 }
 ```
 
-`quantity` is the number of applicable units (days, hours, or pieces). Base pay is `quantity × ratePerUnit`; overtime and allowance are added, then deduction is subtracted. Monetary results are rounded to two decimal places. Record fixed-price contract tasks through `/api/work-logs/contracts`; the task total is divided among the selected workers, with any remaining cent assigned to the first worker.
+`quantity` is the number of applicable units (days, hours, or pieces). For hourly work, it represents total hours: the first 8 hours use the regular rate and any additional hours are automatically paid at 1.5×. Other pay types continue to use explicitly entered overtime hours and rate. Base pay, overtime, and allowance are added, then deduction is subtracted. Monetary results are rounded to two decimal places. Record fixed-price contract tasks through `/api/work-logs/contracts`; the task total is divided among the selected workers, with any remaining cent assigned to the first worker.
 
-The application includes role-aware owner, supervisor, and worker workflows; wage agreements and configurable minimum rates; shared contract tasks; duplicate-entry checks; attendance editing before settlement; capped advance requests and approvals; pay-cycle closure and printable payment receipts; budget tracking and dashboard alerts; payroll, printable worker-statement, and cost reports; worker notifications; and an audit trail.
+When a job with a configured rate is selected for a work log, the job's rate and pay type are applied; the form displays these as job-controlled values. Without a configured job rate, the work-log rate and pay type are entered manually (the worker's default rate is suggested when available). Fields and jobs belong to farms; selecting one filters the other to the same farm.
+
+The application includes role-aware owner, supervisor, and worker workflows; wage agreements and configurable minimum rates; shared contract tasks; duplicate-entry checks; attendance editing before settlement; capped advance requests and approvals; pay-cycle closure and printable payment receipts; editable budget allocations and dashboard alerts; payroll, printable worker-statement, cost, and productivity reports; worker notifications; and an audit trail.
 
 After bootstrap, send `Authorization: Bearer <token>` with protected requests. Owners manage farm records, accounts, budgets, advance decisions, wage rules, pay cycles, and payouts. Supervisors can record and review work, submit advances, and view reports. Worker accounts must be linked to a worker record and can read their own work logs, wage statement, advances, payouts, and notifications, and can submit advance requests.
 

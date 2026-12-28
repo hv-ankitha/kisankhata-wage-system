@@ -38,18 +38,24 @@ public class BudgetService {
 			BigDecimal allocatedAmount) {
 		requireFarmId(farmId);
 		validatePeriod(periodStart, periodEnd);
-		if (allocatedAmount == null || allocatedAmount.signum() <= 0) {
-			throw new IllegalArgumentException("allocatedAmount must be greater than zero");
-		}
-		BigDecimal roundedAmount = allocatedAmount.setScale(2, RoundingMode.HALF_UP);
-		if (roundedAmount.signum() <= 0) {
-			throw new IllegalArgumentException("allocatedAmount must be at least 0.01");
-		}
+		BigDecimal roundedAmount = validatedAllocatedAmount(allocatedAmount);
 
 		Farm farm = farmRepository.findById(farmId)
 				.orElseThrow(() -> new EntityNotFoundException("Farm not found: " + farmId));
 		FarmBudget budget = farmBudgetRepository.save(
 				new FarmBudget(farm, periodStart, periodEnd, roundedAmount));
+		return statusFor(budget);
+	}
+
+	@Transactional
+	public BudgetStatus update(Long budgetId, BigDecimal allocatedAmount) {
+		if (budgetId == null || budgetId <= 0) {
+			throw new IllegalArgumentException("budgetId must be greater than zero");
+		}
+		BigDecimal roundedAmount = validatedAllocatedAmount(allocatedAmount);
+		FarmBudget budget = farmBudgetRepository.findById(budgetId)
+				.orElseThrow(() -> new EntityNotFoundException("Budget not found: " + budgetId));
+		budget.updateAllocatedAmount(roundedAmount);
 		return statusFor(budget);
 	}
 
@@ -80,6 +86,17 @@ public class BudgetService {
 		if (periodStart.isAfter(periodEnd)) {
 			throw new IllegalArgumentException("periodStart cannot be after periodEnd");
 		}
+	}
+
+	private BigDecimal validatedAllocatedAmount(BigDecimal allocatedAmount) {
+		if (allocatedAmount == null || allocatedAmount.signum() <= 0) {
+			throw new IllegalArgumentException("allocatedAmount must be greater than zero");
+		}
+		BigDecimal roundedAmount = allocatedAmount.setScale(2, RoundingMode.HALF_UP);
+		if (roundedAmount.signum() <= 0) {
+			throw new IllegalArgumentException("allocatedAmount must be at least 0.01");
+		}
+		return roundedAmount;
 	}
 
 	private void requireFarmId(Long farmId) {

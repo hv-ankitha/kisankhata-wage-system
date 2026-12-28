@@ -1,6 +1,10 @@
 const tokenStorageKey = "kisankhata.session";
 let session = readSession();
 let managementWorkLogs = [];
+let managementJobs = [];
+let managementWorkers = [];
+let managementFields = [];
+let manualWorkPayType = "DAILY";
 let currentWorkerStatement = null;
 const messageBox = document.getElementById("message");
 
@@ -127,8 +131,8 @@ function todayString() {
 	return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
 }
 
-function setDateDefaults() {
-	document.querySelectorAll('input[type="date"]').forEach(input => {
+function setDateDefaults(root = document) {
+	root.querySelectorAll('input[type="date"]').forEach(input => {
 		if (!input.value) input.value = todayString();
 	});
 }
@@ -293,6 +297,9 @@ function setSelectOptions(id, items, labelForItem, optional = false) {
 }
 
 function populateManagementSelects(farms, fields, jobs, workers) {
+	managementJobs = jobs;
+	managementWorkers = workers;
+	managementFields = fields;
 	const farmLabel = farm => `#${farm.id} · ${farm.name}`;
 	const fieldLabel = field => `#${field.id} · ${field.name}${field.cropName ? ` · ${field.cropName}` : ""}`;
 	const jobLabel = job => `#${job.id} · ${job.name}`;
@@ -300,19 +307,141 @@ function populateManagementSelects(farms, fields, jobs, workers) {
 
 	["field-farm-select", "job-farm-select", "budget-farm-select", "report-farm-select"]
 		.forEach(id => setSelectOptions(id, farms, farmLabel, id === "report-farm-select"));
-	["work-field-select", "filter-field-select"].forEach(id =>
-		setSelectOptions(id, fields, fieldLabel, true));
+	setSelectOptions("work-field-select", fields, fieldLabel, true);
+	setSelectOptions("filter-field-select", fields, fieldLabel, true);
 	const activeJobs = jobs.filter(job => job.active);
 	const activeWorkers = workers.filter(worker => worker.active);
-	setSelectOptions("work-job-select", activeJobs.filter(job => job.payType !== "CONTRACT"), jobLabel, true);
+	setSelectOptions("work-job-select", activeJobs.filter(job => job.payType !== "CONTRACT"),
+		job => `${jobLabel(job)} · farm ${job.farmId}`, true);
 	setSelectOptions("filter-job-select", activeJobs, jobLabel, true);
 	["work-worker-select", "advance-worker-select", "account-worker-select"]
 		.forEach(id => setSelectOptions(id, activeWorkers, workerLabel, id === "account-worker-select"));
 	setSelectOptions("contract-worker-select", activeWorkers, workerLabel, true);
-	setSelectOptions("contract-job-select", activeJobs.filter(job => job.payType === "CONTRACT"), jobLabel);
+	setSelectOptions("contract-job-select", activeJobs.filter(job => job.payType === "CONTRACT"),
+		job => `${jobLabel(job)} · farm ${job.farmId}`);
 	setSelectOptions("contract-field-select", fields, fieldLabel, true);
 	setSelectOptions("statement-worker-select", workers, workerLabel);
 	setSelectOptions("filter-worker-select", workers, workerLabel, true);
+	synchronizeWorkLogFarmSelection();
+	synchronizeContractFarmSelection();
+	configureWorkLogOvertimeFields();
+}
+
+function synchronizeWorkLogFarmSelection(changedSelect) {
+	const fieldSelect = document.getElementById("work-field-select");
+	const jobSelect = document.getElementById("work-job-select");
+	let selectedField = managementFields.find(field => String(field.id) === fieldSelect.value);
+	let selectedJob = managementJobs.find(job => String(job.id) === jobSelect.value);
+
+	if (changedSelect === "field" && selectedField && selectedJob
+			&& String(selectedField.farmId) !== String(selectedJob.farmId)) {
+		jobSelect.value = "";
+		selectedJob = null;
+	}
+	if (changedSelect === "job" && selectedField && selectedJob
+			&& String(selectedField.farmId) !== String(selectedJob.farmId)) {
+		fieldSelect.value = "";
+		selectedField = null;
+	}
+
+	const availableJobs = managementJobs.filter(job => job.active && job.payType !== "CONTRACT"
+			&& (!selectedField || String(job.farmId) === String(selectedField.farmId)));
+	setSelectOptions("work-job-select", availableJobs,
+		job => `#${job.id} · ${job.name} · farm ${job.farmId}`, true);
+
+	selectedJob = managementJobs.find(job => String(job.id) === jobSelect.value);
+	const availableFields = managementFields.filter(field =>
+		!selectedJob || String(field.farmId) === String(selectedJob.farmId));
+	setSelectOptions("work-field-select", availableFields,
+		field => `#${field.id} · ${field.name}${field.cropName ? ` · ${field.cropName}` : ""}`, true);
+}
+
+function synchronizeContractFarmSelection(changedSelect) {
+	const fieldSelect = document.getElementById("contract-field-select");
+	const jobSelect = document.getElementById("contract-job-select");
+	let selectedField = managementFields.find(field => String(field.id) === fieldSelect.value);
+	let selectedJob = managementJobs.find(job => String(job.id) === jobSelect.value);
+
+	if (changedSelect === "field" && selectedField && selectedJob
+			&& String(selectedField.farmId) !== String(selectedJob.farmId)) {
+		jobSelect.value = "";
+		selectedJob = null;
+	}
+	if (changedSelect === "job" && selectedField && selectedJob
+			&& String(selectedField.farmId) !== String(selectedJob.farmId)) {
+		fieldSelect.value = "";
+		selectedField = null;
+	}
+
+	const availableJobs = managementJobs.filter(job => job.active && job.payType === "CONTRACT"
+			&& (!selectedField || String(job.farmId) === String(selectedField.farmId)));
+	setSelectOptions("contract-job-select", availableJobs,
+		job => `#${job.id} · ${job.name} · farm ${job.farmId}`);
+
+	selectedJob = managementJobs.find(job => String(job.id) === jobSelect.value);
+	const availableFields = managementFields.filter(field =>
+		!selectedJob || String(field.farmId) === String(selectedJob.farmId));
+	setSelectOptions("contract-field-select", availableFields,
+		field => `#${field.id} · ${field.name}${field.cropName ? ` · ${field.cropName}` : ""}`, true);
+}
+
+function configureWorkLogOvertimeFields() {
+	const form = document.getElementById("work-log-form");
+	const jobId = form.elements.namedItem("jobId").value;
+	const selectedJob = managementJobs.find(job => String(job.id) === jobId);
+	const payTypeInput = form.elements.namedItem("payType");
+	const rateInput = form.elements.namedItem("ratePerUnit");
+	const rateCaption = document.getElementById("work-rate-caption");
+	const jobHasRate = selectedJob && Number(selectedJob.ratePerUnit) > 0;
+	if (selectedJob) {
+		if (!payTypeInput.disabled) {
+			manualWorkPayType = payTypeInput.value;
+		}
+		payTypeInput.value = selectedJob.payType;
+		payTypeInput.disabled = true;
+		payTypeInput.required = false;
+	} else {
+		if (payTypeInput.disabled) {
+			payTypeInput.disabled = false;
+			payTypeInput.value = manualWorkPayType;
+		}
+		payTypeInput.required = true;
+	}
+	if (jobHasRate) {
+		rateInput.value = String(selectedJob.ratePerUnit);
+		rateInput.readOnly = true;
+		rateInput.required = false;
+		rateInput.dataset.rateSource = "job";
+		rateCaption.textContent = "Job rate per unit (applied)";
+	} else {
+		if (rateInput.dataset.rateSource === "job") {
+			const workerId = form.elements.namedItem("workerId").value;
+			const selectedWorker = managementWorkers.find(worker => String(worker.id) === workerId);
+			rateInput.value = selectedWorker ? String(selectedWorker.defaultRate) : "";
+		} else if (!rateInput.value) {
+			const workerId = form.elements.namedItem("workerId").value;
+			const selectedWorker = managementWorkers.find(worker => String(worker.id) === workerId);
+			if (selectedWorker && Number(selectedWorker.defaultRate) > 0) {
+				rateInput.value = String(selectedWorker.defaultRate);
+			}
+		}
+		rateInput.readOnly = false;
+		rateInput.required = true;
+		rateInput.dataset.rateSource = "manual";
+		rateCaption.textContent = selectedJob
+			? "Rate per unit (job has no rate)"
+			: "Rate per unit (no job selected)";
+	}
+	const payType = selectedJob ? selectedJob.payType : payTypeInput.value;
+	const hourly = payType === "HOURLY";
+	form.querySelectorAll("[data-manual-overtime]").forEach(label => {
+		label.hidden = hourly;
+	});
+	document.getElementById("hourly-overtime-guidance").hidden = !hourly;
+	if (hourly) {
+		form.elements.namedItem("overtimeHours").value = "0";
+		form.elements.namedItem("overtimeRate").value = "0";
+	}
 }
 
 function renderDashboardOverview(farms, fields, workers, workLogs, advances, budgets, payouts, cycles) {
@@ -723,8 +852,20 @@ async function loadManagementData() {
 	renderAdvances(advances);
 	renderPayouts(payouts);
 	renderWageRules(wageRules);
-	renderList(document.getElementById("budgets-list"), budgets,
-		budget => `Farm ${budget.farmId} · spent ${budget.spentAmount} / ${budget.allocatedAmount} · ${budget.status}`);
+	renderActionList(document.getElementById("budgets-list"), budgets,
+		budget => `Farm ${budget.farmId} · ${budget.periodStart} to ${budget.periodEnd} · spent ${budget.spentAmount} / ${budget.allocatedAmount} · ${budget.status}`,
+		(budget, item) => {
+			if (session.user.role !== "OWNER") return;
+			addActionButton(item, "Edit allocation", async () => {
+				const allocatedAmount = prompt("Allocated budget amount", budget.allocatedAmount);
+				if (allocatedAmount == null) return;
+				await request(`/api/budgets/${budget.id}`, {
+					method: "PUT",
+					body: JSON.stringify({ allocatedAmount: Number(allocatedAmount) })
+				});
+				await loadManagementData();
+			});
+		});
 	populateManagementSelects(farms, fields, jobs, workers);
 	await renderPayCycles(cycles);
 
@@ -799,14 +940,21 @@ async function editWorkLog(row) {
 	if (jobId == null) return;
 	const payType = promptValue("Pay type (DAILY, HOURLY, PIECE_RATE, CONTRACT)", row.payType);
 	if (payType == null) return;
+	const selectedJob = managementJobs.find(job => String(job.id) === String(jobId));
+	const actualPayType = selectedJob ? selectedJob.payType
+		: jobId && String(jobId) === String(row.jobId) ? row.payType : payType.toUpperCase();
 	const quantity = promptValue("Quantity", row.quantity);
 	if (quantity == null) return;
 	const ratePerUnit = promptValue("Rate per unit", row.ratePerUnit);
 	if (ratePerUnit == null) return;
-	const overtimeHours = promptValue("Overtime hours", row.overtimeHours);
-	if (overtimeHours == null) return;
-	const overtimeRate = promptValue("Overtime rate", row.overtimeRate);
-	if (overtimeRate == null) return;
+	let overtimeHours = "0";
+	let overtimeRate = "0";
+	if (actualPayType !== "HOURLY") {
+		overtimeHours = promptValue("Overtime hours", row.overtimeHours);
+		if (overtimeHours == null) return;
+		overtimeRate = promptValue("Overtime rate", row.overtimeRate);
+		if (overtimeRate == null) return;
+	}
 	const allowance = promptValue("Allowance", row.allowance);
 	if (allowance == null) return;
 	const deduction = promptValue("Deduction", row.deduction);
@@ -844,6 +992,7 @@ function bindForm(id, createRequest, onSuccess) {
 		try {
 			await createRequest(formValues(form));
 			form.reset();
+			setDateDefaults(form);
 			await onSuccess();
 		} catch (error) {
 			showMessage(error.message);
@@ -976,6 +1125,27 @@ bindForm("account-form", values => request("/api/auth/users", {
 	})
 }), loadManagementData);
 
+const workLogForm = document.getElementById("work-log-form");
+workLogForm.elements.namedItem("payType").addEventListener("change", event => {
+	manualWorkPayType = event.currentTarget.value;
+	configureWorkLogOvertimeFields();
+});
+workLogForm.elements.namedItem("jobId").addEventListener("change", () => {
+	synchronizeWorkLogFarmSelection("job");
+	configureWorkLogOvertimeFields();
+});
+workLogForm.elements.namedItem("fieldId").addEventListener("change", () => {
+	synchronizeWorkLogFarmSelection("field");
+	configureWorkLogOvertimeFields();
+});
+workLogForm.elements.namedItem("workerId").addEventListener("change", configureWorkLogOvertimeFields);
+configureWorkLogOvertimeFields();
+
+const contractJobSelect = document.getElementById("contract-job-select");
+const contractFieldSelect = document.getElementById("contract-field-select");
+contractJobSelect.addEventListener("change", () => synchronizeContractFarmSelection("job"));
+contractFieldSelect.addEventListener("change", () => synchronizeContractFarmSelection("field"));
+
 bindForm("work-log-form", values => request("/api/work-logs", {
 	method: "POST",
 	body: JSON.stringify({
@@ -983,7 +1153,7 @@ bindForm("work-log-form", values => request("/api/work-logs", {
 		fieldId: numberOrNull(values.fieldId),
 		jobId: numberOrNull(values.jobId),
 		workDate: values.workDate,
-		payType: values.payType,
+		payType: managementJobs.find(job => String(job.id) === String(values.jobId))?.payType || values.payType,
 		quantity: Number(values.quantity),
 		ratePerUnit: Number(values.ratePerUnit),
 		overtimeHours: Number(values.overtimeHours),
@@ -1073,6 +1243,31 @@ document.getElementById("cost-report-form").addEventListener("submit", async eve
 	}
 });
 
+document.getElementById("productivity-report-form").addEventListener("submit", async event => {
+	event.preventDefault();
+	clearMessage();
+	const values = formValues(event.currentTarget);
+	const params = new URLSearchParams({
+		dimension: values.dimension,
+		periodStart: values.periodStart,
+		periodEnd: values.periodEnd
+	});
+	try {
+		const report = await request(`/api/reports/productivity?${params}`);
+		renderTable(document.getElementById("productivity-report-result"), [
+			{ label: values.dimension, value: row => row.name },
+			{ label: "Work logs", value: row => row.workLogCount },
+			{ label: "Workers", value: row => row.workerCount },
+			{ label: "Daily days", value: row => row.dailyWorkDays },
+			{ label: "Hourly hours", value: row => row.hourlyHours },
+			{ label: "Piece-rate units", value: row => row.pieceRateUnits },
+			{ label: "Contract tasks", value: row => row.contractTasks }
+		], report.rows);
+	} catch (error) {
+		showMessage(error.message);
+	}
+});
+
 document.getElementById("statement-form").addEventListener("submit", async event => {
 	event.preventDefault();
 	clearMessage();
@@ -1087,7 +1282,7 @@ document.getElementById("statement-form").addEventListener("submit", async event
 		const output = document.getElementById("statement-result");
 		output.replaceChildren();
 		const heading = document.createElement("p");
-		heading.textContent = `${statement.workerName} · ${statement.periodStart} to ${statement.periodEnd} · Gross ${statement.grossPay} · Deductions ${statement.deductions} · Net wages ${statement.netWages} · Paid ${statement.paidAmount} · Outstanding advances ${statement.outstandingAdvances}`;
+		heading.textContent = `${statement.workerName} · ${statement.periodStart} to ${statement.periodEnd} · Gross ${statement.grossPay} · Deductions ${statement.deductions} · Net wages ${statement.netWages} · Paid wages ${statement.paidAmount} · Unpaid wages ${statement.pendingAmount} · Outstanding advances ${statement.outstandingAdvances}`;
 		const printButton = document.createElement("button");
 		printButton.type = "button";
 		printButton.textContent = "Print statement";
@@ -1113,7 +1308,8 @@ document.getElementById("statement-form").addEventListener("submit", async event
 document.getElementById("worker-advance-form").addEventListener("submit", async event => {
 	event.preventDefault();
 	clearMessage();
-	const values = formValues(event.currentTarget);
+	const form = event.currentTarget;
+	const values = formValues(form);
 	try {
 		await request("/api/advances", {
 			method: "POST",
@@ -1124,8 +1320,8 @@ document.getElementById("worker-advance-form").addEventListener("submit", async 
 				notes: values.notes || null
 			})
 		});
-		event.currentTarget.reset();
-		setDateDefaults();
+		form.reset();
+		setDateDefaults(form);
 		await loadWorkerData(session.user.workerId);
 	} catch (error) {
 		showMessage(error.message);
